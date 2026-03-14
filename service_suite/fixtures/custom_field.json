@@ -1,13 +1,32 @@
 [
   {
     "doctype": "Custom Field",
+    "name": "Project-custom_liason_amount",
+    "dt": "Project",
+    "label": "Liason Amount",
+    "fieldname": "custom_liason_amount",
+    "fieldtype": "Float",
+    "insert_after": "cost_center"
+  },
+  {
+    "doctype": "Custom Field",
+    "name": "Project-custom_liason_type",
+    "dt": "Project",
+    "label": "Liason Type",
+    "fieldname": "custom_liason_type",
+    "fieldtype": "Link",
+    "options": "Liaison Type",
+    "insert_after": "custom_liason_amount"
+  },
+  {
+    "doctype": "Custom Field",
     "name": "Project-custom_sub_division",
     "dt": "Project",
     "label": "Sub Division",
     "fieldname": "custom_sub_division",
     "fieldtype": "Link",
-    "options": "Accounting Dimension Detail",
-    "insert_after": "cost_center",
+    "options": "Sub Division",
+    "insert_after": "custom_liason_type",
     "in_list_view": 0
   },
   {
@@ -17,7 +36,7 @@
     "label": "Branch",
     "fieldname": "custom_branch",
     "fieldtype": "Link",
-    "options": "Accounting Dimension Detail",
+    "options": "Branch",
     "insert_after": "custom_sub_division"
   },
   {
@@ -27,8 +46,17 @@
     "label": "Division",
     "fieldname": "custom_division",
     "fieldtype": "Link",
-    "options": "Accounting Dimension Detail",
+    "options": "Division",
     "insert_after": "custom_branch"
+  },
+  {
+    "doctype": "Custom Field",
+    "name": "Project-custom_service_section",
+    "dt": "Project",
+    "label": "Service Items",
+    "fieldname": "custom_service_section",
+    "fieldtype": "Section Break",
+    "insert_after": "custom_division"
   },
   {
     "doctype": "Custom Field",
@@ -38,7 +66,17 @@
     "fieldname": "custom_service_items",
     "fieldtype": "Table",
     "options": "Project Service Item",
-    "insert_after": "custom_division"
+    "insert_after": "custom_service_section"
+  },
+  {
+    "doctype": "Custom Field",
+    "name": "Project Service Item-custom_create_task_btn",
+    "dt": "Project Service Item",
+    "label": "＋ Task",
+    "fieldname": "custom_create_task_btn",
+    "fieldtype": "Button",
+    "insert_after": "linked_task",
+    "in_list_view": 1
   },
   {
     "doctype": "Custom Field",

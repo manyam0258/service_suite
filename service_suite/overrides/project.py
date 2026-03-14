@@ -22,6 +22,7 @@ def copy_from_sales_order(doc, method=None):
 
     # 1. Copy Accounting Dimensions
     ad_mapping = {
+        "liason_type":   "custom_liason_type",
         "sub_division":  "custom_sub_division",
         "cost_center":   "cost_center",       # core field on Project
         "branch":        "custom_branch",
@@ -49,6 +50,7 @@ def copy_from_sales_order(doc, method=None):
             "task_status":     "Open",
         })
 
+@frappe.whitelist()
 def create_task_from_row(project, row_name):
     """
     Whitelisted method to create a Task from a Project Service Item row
@@ -62,9 +64,11 @@ def create_task_from_row(project, row_name):
     if row.linked_task:
         frappe.throw(f"Row already linked to Task {row.linked_task}")
 
+    # Real-world scenario: Task subject is the Item Name, Description is full item description
     task = frappe.get_doc({
         "doctype": "Task",
-        "subject": f"{row.item_name or row.item_code} - {project}",
+        "subject": row.item_name or row.item_code,
+        "description": row.description,
         "project": project,
         "custom_item_code": row.item_code,
         "custom_total_qty": row.qty,

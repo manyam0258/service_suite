@@ -10,10 +10,14 @@ app_license = "mit"
 # Fixtures
 fixtures = [
     {"dt": "Custom Field", "filters": [["name", "in", [
+        "Project-custom_liason_type",
+        "Project-custom_liason_amount",
         "Project-custom_sub_division",
         "Project-custom_branch",
         "Project-custom_division",
         "Project-custom_service_items",
+        "Project-custom_service_section",
+        "Project Service Item-custom_create_task_btn",
         "Task-custom_item_code",
         "Task-custom_total_qty",
         "Task-custom_completed_qty",
@@ -26,7 +30,8 @@ fixtures = [
 # DocEvents
 doc_events = {
     "Sales Order": {
-        "before_insert": "service_suite.overrides.sales_order.copy_ad_from_quotation"
+        "before_insert": "service_suite.overrides.sales_order.copy_ad_from_quotation",
+        "validate": "service_suite.overrides.sales_order.copy_ad_from_quotation"
     },
     "Project": {
         "before_insert": "service_suite.overrides.project.copy_from_sales_order",
