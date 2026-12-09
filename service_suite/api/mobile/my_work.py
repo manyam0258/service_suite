@@ -1,6 +1,7 @@
 """My Work: one inbox of everything waiting on the session user, across every department."""
 
 import frappe
+from frappe import _
 from frappe.utils import strip_html
 
 from service_suite.api.mobile import advance, expense
@@ -73,7 +74,7 @@ def _assigned() -> list[dict]:
 		limit_page_length=INBOX_LIMIT,
 	)
 	for row in rows:
-		row.note = strip_html(row.pop("description") or "").strip()
+		row.note = _note(row)
 		row.title = _title(row.reference_type, row.reference_name)
 	return rows
 
@@ -144,6 +145,16 @@ def _mentions() -> list[dict]:
 	for row in rows:
 		row.subject = strip_html(row.subject or "").strip()
 	return rows
+
+
+def _note(row) -> str:
+	"""The assignment note, or "" when it is only Frappe's automatic "Assignment for <doctype> <name>"."""
+	note = strip_html(row.pop("description") or "").strip()
+	automatic = {
+		f"Assignment for {row.reference_type} {row.reference_name}",
+		_("Assignment for {0} {1}").format(_(row.reference_type), row.reference_name),
+	}
+	return "" if note in automatic else note
 
 
 def _title(doctype: str | None, name: str | None) -> str | None:

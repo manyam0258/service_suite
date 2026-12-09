@@ -135,20 +135,25 @@ def _list_settings(meta, setting) -> dict:
 		return next((f for f in candidates if meta.has_field(f) or f == "creation"), None)
 
 	title = (setting and setting.title_field) or meta.title_field or "name"
+	status = (setting and setting.status_field) or (
+		"workflow_state" if get_workflow_name(meta.name) else ("status" if meta.has_field("status") else None)
+	)
+	amount = (setting and setting.amount_field) or first(AMOUNT_FIELDS)
+	date = (setting and setting.date_field) or first(DATE_FIELDS)
+	# The list card shows title, status, amount and date on their own, so default
+	# subtitles skip them instead of repeating them.
+	shown = {title, status, amount, date}
 	in_list = [
 		df.fieldname
 		for df in meta.fields
-		if df.in_list_view and df.fieldtype not in SKIP_FIELDTYPES and df.fieldname != title
+		if df.in_list_view and df.fieldtype not in SKIP_FIELDTYPES and df.fieldname not in shown
 	]
-	status = (
-		"workflow_state" if get_workflow_name(meta.name) else ("status" if meta.has_field("status") else None)
-	)
 	return {
 		"title_field": title,
 		"subtitle_fields": (setting and split_fields(setting.subtitle_fields)) or in_list[:2],
-		"status_field": (setting and setting.status_field) or status,
-		"amount_field": (setting and setting.amount_field) or first(AMOUNT_FIELDS),
-		"date_field": (setting and setting.date_field) or first(DATE_FIELDS),
+		"status_field": status,
+		"amount_field": amount,
+		"date_field": date,
 	}
 
 

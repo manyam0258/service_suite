@@ -62,6 +62,12 @@ class TestMeta(MobileTestCase):
 		fields = {f["fieldname"]: f for f in meta.get_meta("Task")["fields"]}
 		self.assertEqual(fields["description"].get("hidden"), 1)
 
+	def test_default_subtitles_skip_fields_shown_elsewhere(self):
+		frappe.set_user(ENGINEER)
+		settings = meta.get_meta("Task")["list"]
+		self.assertNotIn(settings["status_field"], settings["subtitle_fields"])
+		self.assertNotIn(settings["title_field"], settings["subtitle_fields"])
+
 	def test_setting_validation(self):
 		bad_field = frappe.get_doc(
 			{"doctype": "Mobile DocType Setting", "document_type": "Task", "status_field": "no_such_field"}
@@ -146,6 +152,17 @@ class TestMyWork(MobileTestCase):
 		row = next(r for r in assigned if r.reference_name == task.name)
 		self.assertEqual(row.title, "_Test Relay testing")
 		self.assertEqual(row.note, "Bay B today")
+
+	def test_automatic_assignment_note_is_blank(self):
+		task = frappe.get_doc(
+			{"doctype": "Task", "subject": "_Test Isolator", "project": self.project}
+		).insert()
+		assign_to._add(
+			{"doctype": "Task", "name": task.name, "assign_to": [ENGINEER]}, ignore_permissions=True
+		)
+		frappe.set_user(ENGINEER)
+		row = next(r for r in my_work.inbox()["assigned"] if r.reference_name == task.name)
+		self.assertEqual(row.note, "")
 
 	def test_advance_waits_in_the_managers_inbox(self):
 		frappe.set_user(ENGINEER)
