@@ -1,0 +1,60 @@
+{
+ "actions": [],
+ "creation": "2026-12-10 09:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "label",
+  "target_doctype",
+  "method",
+  "condition"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "label",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Label",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "target_doctype",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Target Document Type",
+   "options": "DocType",
+   "reqd": 1
+  },
+  {
+   "columns": 4,
+   "description": "Whitelisted mapper method, e.g. erpnext.selling.doctype.quotation.quotation.make_sales_order",
+   "fieldname": "method",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Method",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "description": "Python expression on doc, e.g. doc.docstatus == 1. Empty means always.",
+   "fieldname": "condition",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Condition"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-10 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Service Suite",
+ "name": "Mobile Create Action",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

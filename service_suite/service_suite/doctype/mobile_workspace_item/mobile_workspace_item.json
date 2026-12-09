@@ -1,0 +1,66 @@
+{
+ "actions": [],
+ "creation": "2026-12-10 09:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "document_type",
+  "label",
+  "icon",
+  "show_count",
+  "default_filters"
+ ],
+ "fields": [
+  {
+   "columns": 3,
+   "fieldname": "document_type",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Document Type",
+   "options": "DocType",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "label",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Label"
+  },
+  {
+   "columns": 2,
+   "description": "Material icon name, e.g. receipt_long",
+   "fieldname": "icon",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Icon"
+  },
+  {
+   "columns": 1,
+   "default": "1",
+   "fieldname": "show_count",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Show Count"
+  },
+  {
+   "description": "JSON list of filters applied to the list and the count, e.g. [[\"status\", \"=\", \"Open\"]]",
+   "fieldname": "default_filters",
+   "fieldtype": "Code",
+   "label": "Default Filters",
+   "options": "JSON"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-10 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Service Suite",
+ "name": "Mobile Workspace Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
