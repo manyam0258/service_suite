@@ -1,0 +1,83 @@
+{
+ "creation": "2026-12-09 18:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "test_type",
+  "report_file",
+  "test_date",
+  "result",
+  "remarks",
+  "uploaded_by",
+  "client_request_id"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "test_type",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Test Type"
+  },
+  {
+   "columns": 3,
+   "fieldname": "report_file",
+   "fieldtype": "Attach",
+   "in_list_view": 1,
+   "label": "Report File",
+   "reqd": 1
+  },
+  {
+   "columns": 1,
+   "default": "Today",
+   "fieldname": "test_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Test Date"
+  },
+  {
+   "columns": 1,
+   "fieldname": "result",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Result",
+   "options": "\nPass\nFail\nObservation"
+  },
+  {
+   "columns": 2,
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Remarks"
+  },
+  {
+   "columns": 1,
+   "default": "__user",
+   "fieldname": "uploaded_by",
+   "fieldtype": "Link",
+   "label": "Uploaded By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "client_request_id",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Client Request ID",
+   "no_copy": 1,
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-09 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Service Suite",
+ "name": "Task Test Report",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

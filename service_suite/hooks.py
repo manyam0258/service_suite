@@ -9,25 +9,60 @@ app_license = "mit"
 
 # Fixtures
 fixtures = [
-    {"dt": "Custom Field", "filters": [["name", "in", [
-        "Project-custom_liason_type",
-        "Project-custom_liason_amount",
-        "Project-custom_sub_division",
-        "Project-custom_branch",
-        "Project-custom_division",
-        "Project-custom_service_items",
-        "Project-custom_service_section",
-        "Project Service Item-custom_create_task_btn",
-        "Task-custom_item_code",
-        "Task-custom_total_qty",
-        "Task-custom_completed_qty",
-        "Task-custom_pending_qty",
-        "Task-custom_delivery_date",
-        "Task-custom_source_row_name"
-    ]]]},
-    {"dt": "Property Setter", "filters": [["name", "in", [
-        "Project-percent_complete_method-options",
-    ]]]},
+	{"dt": "Custom Field", "filters": [["name", "in", [
+		"Employee Advance-custom_accounting_dimension",
+		"Employee Advance-custom_approval_column_break",
+		"Employee Advance-custom_approval_remark",
+		"Employee Advance-custom_approval_section",
+		"Employee Advance-custom_approval_status",
+		"Employee Advance-custom_approved_on",
+		"Employee Advance-custom_approver",
+		"Employee Advance-custom_branch",
+		"Employee Advance-custom_client_request_id",
+		"Employee Advance-custom_column_break_vdlbf",
+		"Employee Advance-custom_cost_center",
+		"Employee Advance-custom_division",
+		"Employee Advance-custom_project",
+		"Employee Advance-custom_sub_division",
+		"Employee Checkin-custom_client_request_id",
+		"Employee Checkin-custom_gps_accuracy",
+		"Employee Checkin-custom_project",
+		"Employee Checkin-custom_site_column_break",
+		"Employee Checkin-custom_site_photo",
+		"Employee Checkin-custom_site_section",
+		"Employee Checkin-custom_task",
+		"Expense Claim Detail-custom_receipt",
+		"Expense Claim-custom_client_request_id",
+		"Project Service Item-custom_create_task_btn",
+		"Project-custom_branch",
+		"Project-custom_budget_items",
+		"Project-custom_budget_section",
+		"Project-custom_division",
+		"Project-custom_liason_amount",
+		"Project-custom_liason_type",
+		"Project-custom_project_manager",
+		"Project-custom_service_items",
+		"Project-custom_service_section",
+		"Project-custom_sub_division",
+		"Project-custom_tally_billed_amount",
+		"Project-custom_tally_billed_on",
+		"Project-custom_tally_billing_status",
+		"Project-custom_tally_column_break",
+		"Project-custom_tally_invoice_ref",
+		"Project-custom_tally_section",
+		"Project-custom_total_budget",
+		"Task-custom_completed_qty",
+		"Task-custom_delivery_date",
+		"Task-custom_item_code",
+		"Task-custom_pending_qty",
+		"Task-custom_source_row_name",
+		"Task-custom_test_reports",
+		"Task-custom_test_reports_section",
+		"Task-custom_total_qty",
+	]]]},
+	{"dt": "Property Setter", "filters": [["name", "in", [
+		"Project-percent_complete_method-options",
+	]]]},
 ]
 
 required_apps = ["erpnext", "hrms"]
@@ -49,7 +84,10 @@ doc_events = {
     "Task": {
         "before_save": "service_suite.overrides.task.update_qty_on_task_change",
         "on_trash": "service_suite.overrides.task.unlink_from_service_row",
-    }
+    },
+    "Employee Advance": {
+        "before_submit": "service_suite.overrides.employee_advance.check_approval_before_submit",
+    },
 }
 
 # DocType JS

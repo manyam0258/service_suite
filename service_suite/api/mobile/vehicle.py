@@ -1,0 +1,121 @@
+"""Vehicle trips: odometer at start and end, with photos, for project transport cost."""
+
+import frappe
+from frappe import _
+from frappe.utils import flt, now_datetime, today
+
+from service_suite.api.mobile.utils import (
+	claim_file,
+	current_employee,
+	find_by_request_id,
+	page,
+	since_filter,
+)
+
+TRIP_FIELDS = [
+	"name",
+	"project",
+	"task",
+	"employee",
+	"trip_date",
+	"status",
+	"vehicle_no",
+	"vehicle_type",
+	"vehicle_owner",
+	"driver_name",
+	"start_odometer",
+	"end_odometer",
+	"distance_km",
+	"rate_per_km",
+	"amount",
+	"modified",
+]
+
+
+@frappe.whitelist(methods=["POST"])
+def start_trip(
+	project: str,
+	vehicle_no: str,
+	start_odometer,
+	start_odometer_photo: str | None = None,
+	vehicle_type: str | None = None,
+	vehicle_owner: str | None = None,
+	driver_name: str | None = None,
+	rate_per_km=None,
+	task: str | None = None,
+	client_request_id: str | None = None,
+):
+	existing = find_by_request_id("Vehicle Trip", client_request_id, "client_request_id")
+	if existing:
+		return {"name": existing, "duplicate": True}
+	if not start_odometer_photo:
+		frappe.throw(_("A photo of the start odometer is required."))
+
+	employee = current_employee(required=False)
+	doc = frappe.get_doc(
+		{
+			"doctype": "Vehicle Trip",
+			"project": project,
+			"task": task,
+			"employee": employee.name if employee else None,
+			"trip_date": today(),
+			"vehicle_no": (vehicle_no or "").strip().upper(),
+			"vehicle_type": vehicle_type,
+			"vehicle_owner": vehicle_owner,
+			"driver_name": driver_name,
+			"start_odometer": flt(start_odometer),
+			"start_time": now_datetime(),
+			"rate_per_km": flt(rate_per_km),
+			"client_request_id": client_request_id,
+		}
+	).insert()
+	doc.db_set(
+		"start_odometer_photo",
+		claim_file(start_odometer_photo, doc.doctype, doc.name, "start_odometer_photo"),
+	)
+	return {"name": doc.name, "duplicate": False}
+
+
+@frappe.whitelist(methods=["POST"])
+def end_trip(
+	trip: str,
+	end_odometer,
+	end_odometer_photo: str | None = None,
+	rate_per_km=None,
+	remarks: str | None = None,
+):
+	doc = frappe.get_doc("Vehicle Trip", trip)
+	doc.check_permission("write")
+	if doc.status == "Completed" and flt(doc.end_odometer) == flt(end_odometer):
+		return {f: doc.get(f) for f in TRIP_FIELDS}  # replay of the same request
+	if doc.status != "Started":
+		frappe.throw(_("Trip {0} is already {1}.").format(doc.name, doc.status))
+	if not end_odometer_photo:
+		frappe.throw(_("A photo of the end odometer is required."))
+
+	doc.end_odometer = flt(end_odometer)
+	doc.end_time = now_datetime()
+	doc.end_odometer_photo = claim_file(end_odometer_photo, doc.doctype, doc.name, "end_odometer_photo")
+	if rate_per_km not in (None, ""):
+		doc.rate_per_km = flt(rate_per_km)
+	if remarks:
+		doc.remarks = remarks
+	doc.save()
+	return {f: doc.get(f) for f in TRIP_FIELDS}
+
+
+@frappe.whitelist()
+def my_trips(status: str | None = None, since: str | None = None, start=0, limit=20):
+	start, limit = page(start, limit)
+	filters = [["owner", "=", frappe.session.user]]
+	if status:
+		filters.append(["status", "=", status])
+	since_filter(filters, since)
+	return frappe.get_list(
+		"Vehicle Trip",
+		filters=filters,
+		fields=TRIP_FIELDS,
+		order_by="modified desc",
+		limit_start=start,
+		limit_page_length=limit,
+	)

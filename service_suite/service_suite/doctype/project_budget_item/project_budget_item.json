@@ -1,0 +1,49 @@
+{
+ "creation": "2026-12-09 18:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "cost_category",
+  "budget_amount",
+  "remarks"
+ ],
+ "fields": [
+  {
+   "columns": 3,
+   "fieldname": "cost_category",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Cost Category",
+   "options": "Purchases\nTravel\nFood and Stay\nVehicle\nLiaison\nLabour and Subcontract\nOther",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "budget_amount",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Budget Amount",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "columns": 5,
+   "fieldname": "remarks",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Remarks"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-09 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Service Suite",
+ "name": "Project Budget Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

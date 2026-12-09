@@ -28,6 +28,31 @@ class TestServiceQtyPercent(FrappeTestCase):
 		self.assertEqual(service_qty_percent([]), 0.0)
 
 
+class TestProjectFields(FrappeTestCase):
+	def test_new_project_needs_manager_and_totals_budget(self):
+		company = any_record("Company")
+		project = frappe.get_doc(
+			{
+				"doctype": "Project",
+				"project_name": f"_Test PM {frappe.generate_hash(length=6)}",
+				"company": company,
+				"custom_budget_items": [
+					{"cost_category": "Travel", "budget_amount": 1500},
+					{"cost_category": "Liaison", "budget_amount": 2500},
+				],
+			}
+		)
+		self.assertRaises(frappe.ValidationError, project.insert)
+
+		project.custom_project_manager = "Administrator"
+		project.insert()
+		self.assertEqual(project.custom_total_budget, 4000)
+
+		# Existing projects without a manager still save.
+		frappe.db.set_value("Project", project.name, "custom_project_manager", None)
+		frappe.get_doc("Project", project.name).save()
+
+
 class TestProjectTaskSync(FrappeTestCase):
 	@classmethod
 	def setUpClass(cls):
@@ -42,6 +67,7 @@ class TestProjectTaskSync(FrappeTestCase):
 				"project_name": f"_Test Service Suite {frappe.generate_hash(length=6)}",
 				"company": self.company,
 				"percent_complete_method": SERVICE_QTY,
+				"custom_project_manager": "Administrator",
 				"custom_service_items": [{"item_code": self.item, "qty": q} for q in qtys],
 			}
 		).insert()
@@ -71,13 +97,17 @@ class TestProjectTaskSync(FrappeTestCase):
 
 	def test_completed_cannot_exceed_total(self):
 		project = self.make_project()
-		task = frappe.get_doc("Task", create_task_from_row(project.name, project.custom_service_items[0].name))
+		task = frappe.get_doc(
+			"Task", create_task_from_row(project.name, project.custom_service_items[0].name)
+		)
 		task.custom_completed_qty = 11
 		self.assertRaises(frappe.ValidationError, task.save)
 
 	def test_task_total_follows_row(self):
 		project = self.make_project()
-		task = frappe.get_doc("Task", create_task_from_row(project.name, project.custom_service_items[0].name))
+		task = frappe.get_doc(
+			"Task", create_task_from_row(project.name, project.custom_service_items[0].name)
+		)
 		task.custom_total_qty = 999
 		task.save()
 		self.assertEqual(task.custom_total_qty, 10)

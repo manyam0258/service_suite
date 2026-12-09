@@ -1,138 +1,505 @@
 [
-  {
-    "doctype": "Custom Field",
-    "name": "Project-custom_liason_amount",
-    "dt": "Project",
-    "label": "Liason Amount",
-    "fieldname": "custom_liason_amount",
-    "fieldtype": "Float",
-    "insert_after": "cost_center"
-  },
-  {
-    "doctype": "Custom Field",
-    "name": "Project-custom_liason_type",
-    "dt": "Project",
-    "label": "Liason Type",
-    "fieldname": "custom_liason_type",
-    "fieldtype": "Link",
-    "options": "Liaison Type",
-    "insert_after": "custom_liason_amount"
-  },
-  {
-    "doctype": "Custom Field",
-    "name": "Project-custom_sub_division",
-    "dt": "Project",
-    "label": "Sub Division",
-    "fieldname": "custom_sub_division",
-    "fieldtype": "Link",
-    "options": "Sub Division",
-    "insert_after": "custom_liason_type",
-    "in_list_view": 0
-  },
-  {
-    "doctype": "Custom Field",
-    "name": "Project-custom_branch",
-    "dt": "Project",
-    "label": "Branch",
-    "fieldname": "custom_branch",
-    "fieldtype": "Link",
-    "options": "Branch",
-    "insert_after": "custom_sub_division"
-  },
-  {
-    "doctype": "Custom Field",
-    "name": "Project-custom_division",
-    "dt": "Project",
-    "label": "Division",
-    "fieldname": "custom_division",
-    "fieldtype": "Link",
-    "options": "Division",
-    "insert_after": "custom_branch"
-  },
-  {
-    "doctype": "Custom Field",
-    "name": "Project-custom_service_section",
-    "dt": "Project",
-    "label": "Service Items",
-    "fieldname": "custom_service_section",
-    "fieldtype": "Section Break",
-    "insert_after": "custom_division"
-  },
-  {
-    "doctype": "Custom Field",
-    "name": "Project-custom_service_items",
-    "dt": "Project",
-    "label": "Service Items",
-    "fieldname": "custom_service_items",
-    "fieldtype": "Table",
-    "options": "Project Service Item",
-    "insert_after": "custom_service_section"
-  },
-  {
-    "doctype": "Custom Field",
-    "name": "Project Service Item-custom_create_task_btn",
-    "dt": "Project Service Item",
-    "label": "＋ Task",
-    "fieldname": "custom_create_task_btn",
-    "fieldtype": "Button",
-    "insert_after": "linked_task",
-    "in_list_view": 1
-  },
-  {
-    "doctype": "Custom Field",
-    "name": "Task-custom_item_code",
-    "dt": "Task",
-    "label": "Item Code",
-    "fieldname": "custom_item_code",
-    "fieldtype": "Link",
-    "options": "Item",
-    "insert_after": "description"
-  },
-  {
-    "doctype": "Custom Field",
-    "name": "Task-custom_total_qty",
-    "dt": "Task",
-    "label": "Total Qty",
-    "fieldname": "custom_total_qty",
-    "fieldtype": "Float",
-    "insert_after": "custom_item_code"
-  },
-  {
-    "doctype": "Custom Field",
-    "name": "Task-custom_completed_qty",
-    "dt": "Task",
-    "label": "Completed Qty",
-    "fieldname": "custom_completed_qty",
-    "fieldtype": "Float",
-    "insert_after": "custom_total_qty"
-  },
-  {
-    "doctype": "Custom Field",
-    "name": "Task-custom_pending_qty",
-    "dt": "Task",
-    "label": "Pending Qty",
-    "fieldname": "custom_pending_qty",
-    "fieldtype": "Float",
-    "read_only": 1,
-    "insert_after": "custom_completed_qty"
-  },
-  {
-    "doctype": "Custom Field",
-    "name": "Task-custom_delivery_date",
-    "dt": "Task",
-    "label": "Delivery Date",
-    "fieldname": "custom_delivery_date",
-    "fieldtype": "Date",
-    "insert_after": "custom_pending_qty"
-  },
-  {
-    "doctype": "Custom Field",
-    "name": "Task-custom_source_row_name",
-    "dt": "Task",
-    "label": "Source Row",
-    "fieldname": "custom_source_row_name",
-    "fieldtype": "Data",
-    "hidden": 1,
-    "insert_after": "custom_delivery_date"
-  }
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Advance",
+  "fieldname": "custom_accounting_dimension",
+  "fieldtype": "Section Break",
+  "insert_after": "amended_from",
+  "label": "Accounting Dimension",
+  "name": "Employee Advance-custom_accounting_dimension"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Advance",
+  "fieldname": "custom_approval_column_break",
+  "fieldtype": "Column Break",
+  "insert_after": "custom_approver",
+  "name": "Employee Advance-custom_approval_column_break"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Advance",
+  "fieldname": "custom_approval_remark",
+  "fieldtype": "Small Text",
+  "insert_after": "custom_approved_on",
+  "label": "Approval Remark",
+  "name": "Employee Advance-custom_approval_remark",
+  "no_copy": 1,
+  "read_only": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Advance",
+  "fieldname": "custom_approval_section",
+  "fieldtype": "Section Break",
+  "insert_after": "custom_cost_center",
+  "label": "Approval",
+  "name": "Employee Advance-custom_approval_section"
+ },
+ {
+  "allow_on_submit": 1,
+  "description": "Set by the Yathva Field app. Blank for advances raised on the desk.",
+  "doctype": "Custom Field",
+  "dt": "Employee Advance",
+  "fieldname": "custom_approval_status",
+  "fieldtype": "Select",
+  "in_list_view": 1,
+  "in_standard_filter": 1,
+  "insert_after": "custom_approval_section",
+  "label": "Approval Status",
+  "name": "Employee Advance-custom_approval_status",
+  "no_copy": 1,
+  "options": "\nPending Approval\nApproved\nRejected",
+  "read_only": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Advance",
+  "fieldname": "custom_approved_on",
+  "fieldtype": "Datetime",
+  "insert_after": "custom_approval_column_break",
+  "label": "Approved / Rejected On",
+  "name": "Employee Advance-custom_approved_on",
+  "no_copy": 1,
+  "read_only": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Advance",
+  "fieldname": "custom_approver",
+  "fieldtype": "Link",
+  "insert_after": "custom_approval_status",
+  "label": "Approver",
+  "name": "Employee Advance-custom_approver",
+  "no_copy": 1,
+  "options": "User",
+  "read_only": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Advance",
+  "fetch_from": "custom_project.custom_branch",
+  "fieldname": "custom_branch",
+  "fieldtype": "Link",
+  "insert_after": "custom_column_break_vdlbf",
+  "label": "Branch",
+  "name": "Employee Advance-custom_branch",
+  "options": "Branch"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Advance",
+  "fieldname": "custom_client_request_id",
+  "fieldtype": "Data",
+  "hidden": 1,
+  "insert_after": "custom_approval_remark",
+  "label": "Client Request ID",
+  "name": "Employee Advance-custom_client_request_id",
+  "no_copy": 1,
+  "read_only": 1,
+  "unique": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Advance",
+  "fieldname": "custom_column_break_vdlbf",
+  "fieldtype": "Column Break",
+  "insert_after": "custom_division",
+  "label": "",
+  "name": "Employee Advance-custom_column_break_vdlbf"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Advance",
+  "fetch_from": "custom_project.cost_center",
+  "fieldname": "custom_cost_center",
+  "fieldtype": "Read Only",
+  "insert_after": "custom_branch",
+  "label": "Cost Center",
+  "name": "Employee Advance-custom_cost_center"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Advance",
+  "fetch_from": "custom_project.custom_division",
+  "fieldname": "custom_division",
+  "fieldtype": "Read Only",
+  "insert_after": "custom_sub_division",
+  "label": "Division",
+  "name": "Employee Advance-custom_division"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Advance",
+  "fieldname": "custom_project",
+  "fieldtype": "Link",
+  "insert_after": "custom_accounting_dimension",
+  "label": "Project",
+  "name": "Employee Advance-custom_project",
+  "options": "Project"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Advance",
+  "fetch_from": "custom_project.custom_sub_division",
+  "fieldname": "custom_sub_division",
+  "fieldtype": "Read Only",
+  "insert_after": "custom_project",
+  "label": "Sub Division",
+  "name": "Employee Advance-custom_sub_division"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Checkin",
+  "fieldname": "custom_client_request_id",
+  "fieldtype": "Data",
+  "hidden": 1,
+  "insert_after": "custom_gps_accuracy",
+  "label": "Client Request ID",
+  "name": "Employee Checkin-custom_client_request_id",
+  "no_copy": 1,
+  "read_only": 1,
+  "unique": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Checkin",
+  "fieldname": "custom_gps_accuracy",
+  "fieldtype": "Float",
+  "insert_after": "custom_site_photo",
+  "label": "GPS Accuracy (m)",
+  "name": "Employee Checkin-custom_gps_accuracy",
+  "read_only": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Checkin",
+  "fieldname": "custom_project",
+  "fieldtype": "Link",
+  "in_standard_filter": 1,
+  "insert_after": "custom_site_section",
+  "label": "Project",
+  "name": "Employee Checkin-custom_project",
+  "options": "Project"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Checkin",
+  "fieldname": "custom_site_column_break",
+  "fieldtype": "Column Break",
+  "insert_after": "custom_task",
+  "name": "Employee Checkin-custom_site_column_break"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Checkin",
+  "fieldname": "custom_site_photo",
+  "fieldtype": "Attach Image",
+  "insert_after": "custom_site_column_break",
+  "label": "Site Photo",
+  "name": "Employee Checkin-custom_site_photo"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Checkin",
+  "fieldname": "custom_site_section",
+  "fieldtype": "Section Break",
+  "insert_after": "geolocation",
+  "label": "Site",
+  "name": "Employee Checkin-custom_site_section"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Employee Checkin",
+  "fieldname": "custom_task",
+  "fieldtype": "Link",
+  "insert_after": "custom_project",
+  "label": "Task",
+  "name": "Employee Checkin-custom_task",
+  "options": "Task"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Expense Claim Detail",
+  "fieldname": "custom_receipt",
+  "fieldtype": "Attach",
+  "in_list_view": 0,
+  "insert_after": "description",
+  "label": "Receipt",
+  "name": "Expense Claim Detail-custom_receipt"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Expense Claim",
+  "fieldname": "custom_client_request_id",
+  "fieldtype": "Data",
+  "hidden": 1,
+  "insert_after": "remark",
+  "label": "Client Request ID",
+  "name": "Expense Claim-custom_client_request_id",
+  "no_copy": 1,
+  "read_only": 1,
+  "unique": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Project Service Item",
+  "fieldname": "custom_create_task_btn",
+  "fieldtype": "Button",
+  "in_list_view": 1,
+  "insert_after": "linked_task",
+  "label": "\uff0b Task",
+  "name": "Project Service Item-custom_create_task_btn"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Project",
+  "fieldname": "custom_branch",
+  "fieldtype": "Link",
+  "insert_after": "custom_sub_division",
+  "label": "Branch",
+  "name": "Project-custom_branch",
+  "options": "Branch"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Project",
+  "fieldname": "custom_budget_items",
+  "fieldtype": "Table",
+  "insert_after": "custom_budget_section",
+  "label": "Budget by Category",
+  "name": "Project-custom_budget_items",
+  "options": "Project Budget Item"
+ },
+ {
+  "collapsible": 1,
+  "doctype": "Custom Field",
+  "dt": "Project",
+  "fieldname": "custom_budget_section",
+  "fieldtype": "Section Break",
+  "insert_after": "custom_service_items",
+  "label": "Cost Budget",
+  "name": "Project-custom_budget_section"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Project",
+  "fieldname": "custom_division",
+  "fieldtype": "Link",
+  "insert_after": "custom_branch",
+  "label": "Division",
+  "name": "Project-custom_division",
+  "options": "Division"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Project",
+  "fieldname": "custom_liason_amount",
+  "fieldtype": "Float",
+  "insert_after": "cost_center",
+  "label": "Liason Amount",
+  "name": "Project-custom_liason_amount"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Project",
+  "fieldname": "custom_liason_type",
+  "fieldtype": "Link",
+  "insert_after": "custom_liason_amount",
+  "label": "Liason Type",
+  "name": "Project-custom_liason_type",
+  "options": "Liaison Type"
+ },
+ {
+  "description": "Approves advances and owns the plan. Required for new projects.",
+  "doctype": "Custom Field",
+  "dt": "Project",
+  "fieldname": "custom_project_manager",
+  "fieldtype": "Link",
+  "in_list_view": 1,
+  "in_standard_filter": 1,
+  "insert_after": "status",
+  "label": "Project Manager",
+  "name": "Project-custom_project_manager",
+  "options": "User",
+  "search_index": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Project",
+  "fieldname": "custom_service_items",
+  "fieldtype": "Table",
+  "insert_after": "custom_service_section",
+  "label": "Service Items",
+  "name": "Project-custom_service_items",
+  "options": "Project Service Item"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Project",
+  "fieldname": "custom_service_section",
+  "fieldtype": "Section Break",
+  "insert_after": "custom_division",
+  "label": "Service Items",
+  "name": "Project-custom_service_section"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Project",
+  "fieldname": "custom_sub_division",
+  "fieldtype": "Link",
+  "in_list_view": 0,
+  "insert_after": "custom_liason_type",
+  "label": "Sub Division",
+  "name": "Project-custom_sub_division",
+  "options": "Sub Division"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Project",
+  "fieldname": "custom_tally_billed_amount",
+  "fieldtype": "Currency",
+  "insert_after": "custom_tally_billing_status",
+  "label": "Billed Amount (Tally)",
+  "name": "Project-custom_tally_billed_amount",
+  "no_copy": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Project",
+  "fieldname": "custom_tally_billed_on",
+  "fieldtype": "Date",
+  "insert_after": "custom_tally_invoice_ref",
+  "label": "Billed On",
+  "name": "Project-custom_tally_billed_on",
+  "no_copy": 1
+ },
+ {
+  "default": "Not Billed",
+  "doctype": "Custom Field",
+  "dt": "Project",
+  "fieldname": "custom_tally_billing_status",
+  "fieldtype": "Select",
+  "in_standard_filter": 1,
+  "insert_after": "custom_tally_section",
+  "label": "Tally Billing Status",
+  "name": "Project-custom_tally_billing_status",
+  "no_copy": 1,
+  "options": "Not Billed\nPartly Billed\nFully Billed"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Project",
+  "fieldname": "custom_tally_column_break",
+  "fieldtype": "Column Break",
+  "insert_after": "custom_tally_billed_amount",
+  "name": "Project-custom_tally_column_break"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Project",
+  "fieldname": "custom_tally_invoice_ref",
+  "fieldtype": "Data",
+  "insert_after": "custom_tally_column_break",
+  "label": "Tally Invoice Ref",
+  "name": "Project-custom_tally_invoice_ref",
+  "no_copy": 1
+ },
+ {
+  "collapsible": 1,
+  "doctype": "Custom Field",
+  "dt": "Project",
+  "fieldname": "custom_tally_section",
+  "fieldtype": "Section Break",
+  "insert_after": "custom_total_budget",
+  "label": "Billing (Tally)",
+  "name": "Project-custom_tally_section"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Project",
+  "fieldname": "custom_total_budget",
+  "fieldtype": "Currency",
+  "insert_after": "custom_budget_items",
+  "label": "Total Budget",
+  "name": "Project-custom_total_budget",
+  "no_copy": 1,
+  "read_only": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Task",
+  "fieldname": "custom_completed_qty",
+  "fieldtype": "Float",
+  "insert_after": "custom_total_qty",
+  "label": "Completed Qty",
+  "name": "Task-custom_completed_qty"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Task",
+  "fieldname": "custom_delivery_date",
+  "fieldtype": "Date",
+  "insert_after": "custom_pending_qty",
+  "label": "Delivery Date",
+  "name": "Task-custom_delivery_date"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Task",
+  "fieldname": "custom_item_code",
+  "fieldtype": "Link",
+  "insert_after": "description",
+  "label": "Item Code",
+  "name": "Task-custom_item_code",
+  "options": "Item"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Task",
+  "fieldname": "custom_pending_qty",
+  "fieldtype": "Float",
+  "insert_after": "custom_completed_qty",
+  "label": "Pending Qty",
+  "name": "Task-custom_pending_qty",
+  "read_only": 1
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Task",
+  "fieldname": "custom_source_row_name",
+  "fieldtype": "Data",
+  "hidden": 1,
+  "insert_after": "custom_delivery_date",
+  "label": "Source Row",
+  "name": "Task-custom_source_row_name"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Task",
+  "fieldname": "custom_test_reports",
+  "fieldtype": "Table",
+  "insert_after": "custom_test_reports_section",
+  "label": "Test Reports",
+  "name": "Task-custom_test_reports",
+  "options": "Task Test Report"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Task",
+  "fieldname": "custom_test_reports_section",
+  "fieldtype": "Section Break",
+  "insert_after": "custom_source_row_name",
+  "label": "Test Reports",
+  "name": "Task-custom_test_reports_section"
+ },
+ {
+  "doctype": "Custom Field",
+  "dt": "Task",
+  "fieldname": "custom_total_qty",
+  "fieldtype": "Float",
+  "insert_after": "custom_item_code",
+  "label": "Total Qty",
+  "name": "Task-custom_total_qty"
+ }
 ]

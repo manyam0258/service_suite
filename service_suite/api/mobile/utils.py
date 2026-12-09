@@ -1,0 +1,102 @@
+"""Shared helpers for the Yathva Field mobile API."""
+
+import json
+
+import frappe
+from frappe import _
+from frappe.utils import cint, get_datetime
+
+MAX_PAGE = 100
+
+
+def current_employee(required: bool = True) -> dict | None:
+	"""The active Employee linked to the session user."""
+	employee = frappe.db.get_value(
+		"Employee",
+		{"user_id": frappe.session.user, "status": "Active"},
+		["name", "employee_name", "company", "user_id", "expense_approver"],
+		as_dict=True,
+	)
+	if required and not employee:
+		frappe.throw(_("Your user is not linked to an active Employee."), frappe.PermissionError)
+	return employee
+
+
+def page(start=0, limit=20) -> tuple[int, int]:
+	return max(cint(start), 0), min(max(cint(limit) or 20, 1), MAX_PAGE)
+
+
+def since_filter(filters: list, since: str | None) -> list:
+	"""Delta sync: only rows changed after `since` (site-local datetime string)."""
+	if since:
+		filters.append(["modified", ">", get_datetime(since)])
+	return filters
+
+
+def parse_json(value, default=None):
+	if value is None or value == "":
+		return default
+	if isinstance(value, str):
+		return json.loads(value)
+	return value
+
+
+def find_by_request_id(
+	doctype: str, client_request_id: str | None, fieldname: str = "custom_client_request_id"
+):
+	"""Name of the document an earlier, identical request by this user already created."""
+	if not client_request_id:
+		return None
+	return frappe.db.get_value(doctype, {fieldname: client_request_id, "owner": frappe.session.user}, "name")
+
+
+def claim_file(file_url: str | None, doctype: str, name: str, fieldname: str | None = None) -> str | None:
+	"""Attach a file the app uploaded earlier (via /api/method/upload_file) to a document.
+
+	Only the uploader's own, not-yet-attached files can be claimed, so one
+	user cannot pull another user's private file into a document.
+	"""
+	if not file_url:
+		return None
+	file_name = frappe.db.get_value(
+		"File",
+		{"file_url": file_url, "owner": frappe.session.user},
+		"name",
+		order_by="creation desc",
+	)
+	if not file_name:
+		frappe.throw(_("File {0} was not found or was not uploaded by you.").format(file_url))
+
+	file_doc = frappe.get_doc("File", file_name)
+	if file_doc.attached_to_name and (
+		file_doc.attached_to_doctype != doctype or str(file_doc.attached_to_name) != str(name)
+	):
+		frappe.throw(_("File {0} is already attached to another document.").format(file_url))
+
+	file_doc.attached_to_doctype = doctype
+	file_doc.attached_to_name = name
+	if fieldname:
+		file_doc.attached_to_field = fieldname
+	file_doc.save(ignore_permissions=True)
+	return file_doc.file_url
+
+
+def money_approver(project: str | None, employee: str | None) -> str | None:
+	"""Who approves money (advances, claims) for this project and employee.
+
+	The project's manager, else the employee's expense approver. Never the
+	employee themself: nobody approves their own advance.
+	"""
+	employee_user = frappe.db.get_value("Employee", employee, "user_id") if employee else None
+	candidates = [
+		frappe.db.get_value("Project", project, "custom_project_manager") if project else None,
+		frappe.db.get_value("Employee", employee, "expense_approver") if employee else None,
+	]
+	for user in candidates:
+		if user and user != employee_user:
+			return user
+	return None
+
+
+def has_any_role(*roles: str) -> bool:
+	return bool(set(roles) & set(frappe.get_roles()))

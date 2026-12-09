@@ -1,0 +1,199 @@
+"""Expense claims against a project (and optionally an advance), with receipt photos.
+
+The engineer creates a draft claim; accounts sanctions it (approves or
+rejects) and submits it, per the agreed flow.
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import flt, getdate, today
+
+from service_suite.api.mobile.utils import (
+	claim_file,
+	current_employee,
+	find_by_request_id,
+	money_approver,
+	page,
+	parse_json,
+	since_filter,
+)
+
+DOCTYPE = "Expense Claim"
+CLAIM_FIELDS = [
+	"name",
+	"employee",
+	"employee_name",
+	"posting_date",
+	"project",
+	"total_claimed_amount",
+	"total_sanctioned_amount",
+	"total_advance_amount",
+	"grand_total",
+	"status",
+	"approval_status",
+	"docstatus",
+	"modified",
+]
+SANCTION_ACTIONS = {"approve": "Approved", "reject": "Rejected"}
+
+
+@frappe.whitelist(methods=["POST"])
+def create_claim(
+	project: str,
+	lines,
+	advance: str | None = None,
+	remark: str | None = None,
+	client_request_id: str | None = None,
+):
+	"""lines: [{expense_type, amount, date, description, receipt}] where receipt is a file_url from upload_file."""
+	existing = find_by_request_id(DOCTYPE, client_request_id)
+	if existing:
+		return {"name": existing, "duplicate": True}
+
+	employee = current_employee()
+	lines = parse_json(lines, [])
+	if not lines:
+		frappe.throw(_("Add at least one expense line."))
+	if not frappe.db.exists("Project", project):
+		frappe.throw(_("Project {0} not found").format(project))
+
+	receipt_above = flt(frappe.db.get_single_value("Field App Settings", "receipt_required_above"))
+	# On this site claim lines fetch their cost center from the project.
+	cost_center = frappe.db.get_value("Project", project, "cost_center")
+	if not cost_center:
+		frappe.throw(_("Project {0} has no Cost Center. Ask the project manager to set it.").format(project))
+
+	doc = frappe.new_doc(DOCTYPE)
+	doc.update(
+		{
+			"employee": employee.name,
+			"company": employee.company,
+			"posting_date": today(),
+			"project": project,
+			"cost_center": cost_center,
+			"expense_approver": money_approver(project, employee.name),
+			"approval_status": "Draft",
+			"payable_account": frappe.get_cached_value(
+				"Company", employee.company, "default_expense_claim_payable_account"
+			),
+			"remark": remark,
+			"custom_client_request_id": client_request_id,
+		}
+	)
+
+	receipts = []
+	for i, line in enumerate(lines, start=1):
+		amount = flt(line.get("amount"))
+		expense_type = line.get("expense_type")
+		if amount <= 0:
+			frappe.throw(_("Line {0}: amount must be greater than zero.").format(i))
+		if not expense_type or not frappe.db.exists("Expense Claim Type", expense_type):
+			frappe.throw(_("Line {0}: unknown expense type {1}.").format(i, expense_type))
+		if not line.get("receipt") and amount > receipt_above:
+			frappe.throw(
+				_("Line {0}: a receipt photo is required for amounts above {1}.").format(i, receipt_above)
+			)
+		doc.append(
+			"expenses",
+			{
+				"expense_date": getdate(line.get("date")) if line.get("date") else today(),
+				"expense_type": expense_type,
+				"description": line.get("description"),
+				"amount": amount,
+				"sanctioned_amount": amount,
+				"project": project,
+				"cost_center": cost_center,
+			},
+		)
+		receipts.append(line.get("receipt"))
+
+	if advance:
+		_allocate_advance(doc, advance, employee.name)
+
+	doc.insert()
+
+	for row, receipt in zip(doc.expenses, receipts, strict=True):
+		if receipt:
+			row.db_set("custom_receipt", claim_file(receipt, DOCTYPE, doc.name))
+	return {"name": doc.name, "grand_total": doc.grand_total, "duplicate": False}
+
+
+@frappe.whitelist()
+def my_claims(since: str | None = None, start=0, limit=20):
+	employee = current_employee()
+	start, limit = page(start, limit)
+	filters = since_filter([["employee", "=", employee.name]], since)
+	return frappe.get_list(
+		DOCTYPE,
+		filters=filters,
+		fields=CLAIM_FIELDS,
+		order_by="posting_date desc, modified desc",
+		limit_start=start,
+		limit_page_length=limit,
+	)
+
+
+@frappe.whitelist()
+def claims_to_sanction(start=0, limit=50):
+	"""Draft claims the session user may sanction (needs submit permission on Expense Claim)."""
+	if not frappe.has_permission(DOCTYPE, "submit"):
+		return []
+	start, limit = page(start, limit)
+	return frappe.get_list(
+		DOCTYPE,
+		filters={"docstatus": 0, "approval_status": "Draft"},
+		fields=CLAIM_FIELDS,
+		order_by="posting_date asc",
+		limit_start=start,
+		limit_page_length=limit,
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def sanction_claim(name: str, action: str, remark: str | None = None):
+	"""action: "approve" or "reject". Either way the claim is submitted, as HRMS expects."""
+	if action not in SANCTION_ACTIONS:
+		frappe.throw(_("Action must be approve or reject."))
+	doc = frappe.get_doc(DOCTYPE, name)
+	if doc.docstatus == 1 and doc.approval_status == SANCTION_ACTIONS[action]:
+		return {f: doc.get(f) for f in CLAIM_FIELDS}  # replay
+	if doc.docstatus != 0:
+		frappe.throw(_("Expense Claim {0} is already {1}.").format(name, doc.status))
+	doc.check_permission("submit")
+	if frappe.db.get_value("Employee", doc.employee, "user_id") == frappe.session.user:
+		frappe.throw(_("You cannot sanction your own claim."), frappe.PermissionError)
+	if action == "reject" and not (remark or "").strip():
+		frappe.throw(_("Please give a reason for rejecting."))
+
+	doc.approval_status = SANCTION_ACTIONS[action]
+	doc.submit()
+	if remark:
+		doc.add_comment("Comment", remark)
+	return {f: doc.get(f) for f in CLAIM_FIELDS}
+
+
+def _allocate_advance(doc, advance: str, employee: str):
+	from hrms.hr.doctype.expense_claim.expense_claim import get_advances
+
+	rows = get_advances(employee, advance)
+	if not rows or frappe.db.get_value("Employee Advance", advance, "employee") != employee:
+		frappe.throw(_("Advance {0} is not yours.").format(advance))
+	adv = rows[0]
+	if frappe.db.get_value("Employee Advance", advance, "docstatus") != 1 or flt(adv.paid_amount) <= 0:
+		frappe.throw(_("Advance {0} has not been paid yet.").format(advance))
+
+	unclaimed = flt(adv.paid_amount) - flt(adv.claimed_amount) - flt(adv.return_amount)
+	if unclaimed <= 0:
+		frappe.throw(_("Advance {0} has no balance left.").format(advance))
+	total = sum(flt(row.amount) for row in doc.expenses)
+	doc.append(
+		"advances",
+		{
+			"employee_advance": adv.name,
+			"posting_date": adv.posting_date,
+			"advance_account": adv.advance_account,
+			"advance_paid": adv.paid_amount,
+			"unclaimed_amount": unclaimed,
+			"allocated_amount": min(unclaimed, total),
+		},
+	)

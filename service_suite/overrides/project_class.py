@@ -23,6 +23,22 @@ class ServiceSuiteProject(EmployeeProject):
 	def validate(self):
 		super().validate()
 		self.validate_estimated_cost()
+		self.validate_project_manager()
+		self.set_total_budget()
+
+	def validate_project_manager(self):
+		"""Every new project needs a manager: advances route to them for approval.
+
+		Existing projects are not forced, so older records still save.
+		Set flags.ignore_project_manager to skip (imports, scripts).
+		"""
+		if self.is_new() and not self.get("custom_project_manager") and not self.flags.ignore_project_manager:
+			frappe.throw(_("Please set the Project Manager"), title=_("Project Manager Required"))
+
+	def set_total_budget(self):
+		self.custom_total_budget = sum(
+			flt(row.budget_amount) for row in self.get("custom_budget_items") or []
+		)
 
 	def validate_estimated_cost(self):
 		"""Estimated cost may not exceed the Sales Order grand total.

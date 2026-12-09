@@ -53,3 +53,24 @@ def get_hr_settings() -> dict:
 	fields = ["allow_employee_checkin_from_mobile_app", "allow_geolocation_tracking"]
 	meta = frappe.get_meta("HR Settings")
 	return {f: frappe.db.get_single_value("HR Settings", f) for f in fields if meta.has_field(f)}
+
+
+@frappe.whitelist()
+def masters() -> dict:
+	"""Small lists the app caches for its pickers."""
+	return {
+		"expense_claim_types": frappe.get_all("Expense Claim Type", pluck="name", order_by="name"),
+		"modes_of_payment": frappe.get_all(
+			"Mode of Payment", filters={"enabled": 1}, fields=["name", "type"], order_by="name"
+		),
+		"cost_categories": (
+			frappe.get_meta("Project Budget Item").get_field("cost_category").options or ""
+		).split("\n"),
+		"vehicle_types": [
+			v
+			for v in (frappe.get_meta("Vehicle Trip").get_field("vehicle_type").options or "").split("\n")
+			if v
+		],
+		"receipt_required_above": frappe.db.get_single_value("Field App Settings", "receipt_required_above"),
+		"server_time": frappe.utils.now(),
+	}

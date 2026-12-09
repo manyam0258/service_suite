@@ -80,7 +80,9 @@ def switch_open_projects_to_service_qty():
 		pluck=True,
 	)
 	for name in projects:
-		rows = frappe.get_all(ROW, filters={"parent": name, "parenttype": "Project"}, fields=["qty", "completed_qty"])
+		rows = frappe.get_all(
+			ROW, filters={"parent": name, "parenttype": "Project"}, fields=["qty", "completed_qty"]
+		)
 		frappe.db.set_value(
 			"Project",
 			name,
