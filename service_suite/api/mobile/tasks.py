@@ -78,6 +78,10 @@ def task_detail(name: str):
 		if task.project
 		else None
 	)
+	if data["project_info"] and data["project_info"].custom_project_manager:
+		data["project_info"].project_manager_name = frappe.utils.get_fullname(
+			data["project_info"].custom_project_manager
+		)
 	data["attachments"] = frappe.get_all(
 		"File",
 		filters={"attached_to_doctype": "Task", "attached_to_name": task.name},

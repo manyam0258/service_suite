@@ -339,6 +339,11 @@ class TestTasks(MobileTestCase):
 		self.assertEqual(len(detail["test_reports"]), 1)
 		self.assertEqual(detail["test_reports"][0]["name"], first["name"])
 		self.assertEqual(detail["test_reports"][0]["uploaded_by"], ENGINEER)
+		info = detail["project_info"]
+		if info.custom_project_manager:
+			self.assertEqual(
+				info.project_manager_name, frappe.utils.get_fullname(info.custom_project_manager)
+			)
 
 	def test_invalid_status(self):
 		name = self.make_task()
