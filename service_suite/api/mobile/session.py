@@ -1,6 +1,8 @@
 """Boot data for the Yathva Field mobile app (Flutter)."""
 
 import frappe
+from frappe.query_builder.functions import Sum
+from frappe.utils import flt
 
 # Which roles unlock which area of the app. The server still checks the real
 # DocType permissions on every call; this only decides what the home screen shows.
@@ -23,6 +25,7 @@ def get_boot() -> dict:
 	personas["ess"] = bool(employee)
 
 	user_info = frappe.db.get_value("User", user, ["full_name", "user_image", "email"], as_dict=True) or {}
+	emp_name = (employee or {}).get("name")
 	return {
 		"user": user,
 		"full_name": user_info.get("full_name") or user,
@@ -31,7 +34,31 @@ def get_boot() -> dict:
 		"personas": personas,
 		"company": (employee or {}).get("company") or frappe.defaults.get_user_default("Company"),
 		"hr_settings": get_hr_settings(),
+		"roles": sorted(roles - {"All", "Guest", "Desk User"}),
+		"advance_balance": get_advance_balance(emp_name) if emp_name else 0,
+		"last_checkin": get_last_checkin(emp_name) if emp_name else None,
 	}
+
+
+def get_advance_balance(employee: str) -> float:
+	"""Money paid to the employee as advances and not yet claimed or returned."""
+	EA = frappe.qb.DocType("Employee Advance")
+	balance = (
+		frappe.qb.from_(EA)
+		.select(Sum(EA.paid_amount - EA.claimed_amount - EA.return_amount))
+		.where((EA.employee == employee) & (EA.docstatus == 1))
+	).run()
+	return flt(balance[0][0]) if balance else 0.0
+
+
+def get_last_checkin(employee: str) -> dict | None:
+	return frappe.db.get_value(
+		"Employee Checkin",
+		{"employee": employee},
+		["name", "log_type", "time", "custom_project", "custom_task"],
+		as_dict=True,
+		order_by="time desc",
+	)
 
 
 @frappe.whitelist()

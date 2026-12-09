@@ -180,3 +180,19 @@ class TestMyWork(MobileTestCase):
 		users = {p.user for p in people}
 		self.assertIn(MANAGER, users)
 		self.assertNotIn("Administrator", users)
+
+
+class TestBootExtras(MobileTestCase):
+	def test_roles_balance_and_last_checkin(self):
+		from service_suite.api.mobile import checkin, session
+
+		frappe.set_user(ENGINEER)
+		boot = session.boot()
+		self.assertIn("Projects User", boot["roles"])
+		self.assertNotIn("All", boot["roles"])
+		self.assertEqual(boot["advance_balance"], 0)
+
+		checkin.check_in(latitude=14.68, longitude=77.6, project=self.project)
+		last = session.boot()["last_checkin"]
+		self.assertEqual(last.log_type, "IN")
+		self.assertEqual(last.custom_project, self.project)
