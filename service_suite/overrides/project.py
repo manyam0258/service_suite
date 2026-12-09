@@ -1,101 +1,99 @@
 import frappe
+from frappe import _
 from frappe.utils import flt
 
+from service_suite.overrides.project_class import SERVICE_QTY
+
+# Sales Order field -> Project field
+SO_TO_PROJECT_DIMENSIONS = {
+	"liason_type": "custom_liason_type",
+	"sub_division": "custom_sub_division",
+	"cost_center": "cost_center",
+	"branch": "custom_branch",
+	"division": "custom_division",
+}
+
+
 def copy_from_sales_order(doc, method=None):
-    """
-    On Project before_insert:
-    If project is linked to a Sales Order, copy:
-    - Accounting Dimensions
-    - Items table into custom_service_items child table
-    """
-    if not doc.get("sales_order"):
-        return
+	"""Project before_insert: copy dimensions and service items from the linked Sales Order.
 
-    try:
-        so = frappe.get_doc("Sales Order", doc.sales_order)
-    except frappe.DoesNotExistError:
-        frappe.log_error(
-            f"Sales Order {doc.sales_order} not found during Project creation",
-            "Service Suite"
-        )
-        return
+	Fills only empty values. Service items are built only when the Project has
+	none, so rows supplied by the caller are kept (assessment defect D3).
+	"""
+	if not doc.get("sales_order"):
+		return
 
-    # 1. Copy Accounting Dimensions
-    ad_mapping = {
-        "liason_type":   "custom_liason_type",
-        "sub_division":  "custom_sub_division",
-        "cost_center":   "cost_center",       # core field on Project
-        "branch":        "custom_branch",
-        "division":      "custom_division",
-    }
+	so = frappe.db.exists("Sales Order", doc.sales_order) and frappe.get_doc("Sales Order", doc.sales_order)
+	if not so:
+		frappe.log_error(f"Sales Order {doc.sales_order} not found during Project creation", "Service Suite")
+		return
 
-    for so_field, project_field in ad_mapping.items():
-        value = so.get(so_field)
-        if value and not doc.get(project_field):
-            doc.set(project_field, value)
+	for so_field, project_field in SO_TO_PROJECT_DIMENSIONS.items():
+		value = so.get(so_field)
+		if value and not doc.get(project_field):
+			doc.set(project_field, value)
 
-    # 2. Copy Items into custom_service_items
-    doc.set("custom_service_items", [])
+	if doc.get("custom_service_items"):
+		return
 
-    for so_item in so.items:
-        doc.append("custom_service_items", {
-            "item_code":       so_item.item_code,
-            "item_name":       so_item.item_name,
-            "description":     so_item.description,
-            "delivery_date":   so_item.delivery_date,
-            "qty":             flt(so_item.qty),
-            "completed_qty":   0.0,
-            "pending_qty":     flt(so_item.qty),
-            "so_detail":       so_item.name,
-            "task_status":     "Open",
-        })
+	for so_item in so.items:
+		doc.append(
+			"custom_service_items",
+			{
+				"item_code": so_item.item_code,
+				"item_name": so_item.item_name,
+				"description": so_item.description,
+				"delivery_date": so_item.delivery_date,
+				"qty": flt(so_item.qty),
+				"completed_qty": 0.0,
+				"pending_qty": flt(so_item.qty),
+				"so_detail": so_item.name,
+				"task_status": "Open",
+			},
+		)
 
-@frappe.whitelist()
-def create_task_from_row(project, row_name):
-    """
-    Whitelisted method to create a Task from a Project Service Item row
-    """
-    project_doc = frappe.get_doc("Project", project)
-    row = next((r for r in project_doc.custom_service_items if r.name == row_name), None)
-    
-    if not row:
-        frappe.throw(f"Row {row_name} not found in Project {project}")
+	# Completion follows service quantities unless the user picked a method.
+	if doc.custom_service_items and doc.percent_complete_method in (None, "", "Task Completion"):
+		doc.percent_complete_method = SERVICE_QTY
 
-    if row.linked_task:
-        frappe.throw(f"Row already linked to Task {row.linked_task}")
 
-    # Real-world scenario: Task subject is the Item Name, Description is full item description
-    task = frappe.get_doc({
-        "doctype": "Task",
-        "subject": row.item_name or row.item_code,
-        "description": row.description,
-        "project": project,
-        "custom_item_code": row.item_code,
-        "custom_total_qty": row.qty,
-        "custom_completed_qty": 0,
-        "custom_pending_qty": row.qty,
-        "custom_delivery_date": row.delivery_date,
-        "custom_source_row_name": row.name
-    })
-    task.insert()
+@frappe.whitelist(methods=["POST"])
+def create_task_from_row(project: str, row_name: str, assign_to: str | None = None) -> str:
+	"""Create a Task from a Project Service Item row and link the two."""
+	project_doc = frappe.get_doc("Project", project)
+	# frappe.get_doc doesn't check permissions; the caller must be able to edit
+	# this project (assessment defect D2).
+	project_doc.check_permission("write")
 
-    # Link task back to row
-    frappe.db.set_value("Project Service Item", row_name, "linked_task", task.name)
-    
-    return task.name
+	row = next((r for r in project_doc.custom_service_items if r.name == row_name), None)
+	if not row:
+		frappe.throw(_("Row {0} not found in Project {1}").format(row_name, project))
+	if row.linked_task and frappe.db.exists("Task", row.linked_task):
+		frappe.throw(_("Row already linked to Task {0}").format(row.linked_task))
 
-def update_project_completion(doc, method=None):
-    """
-    Called after Project save — recalculates overall completion
-    based on service items' completed quantities.
-    """
-    if not doc.get("custom_service_items"):
-        return
+	task = frappe.get_doc(
+		{
+			"doctype": "Task",
+			"subject": row.item_name or row.item_code,
+			"description": row.description,
+			"project": project,
+			"exp_end_date": row.delivery_date,
+			"custom_item_code": row.item_code,
+			"custom_total_qty": row.qty,
+			"custom_completed_qty": row.completed_qty or 0,
+			"custom_pending_qty": flt(row.qty) - flt(row.completed_qty),
+			"custom_delivery_date": row.delivery_date,
+			"custom_source_row_name": row.name,
+		}
+	)
+	task.insert()
+	frappe.db.set_value(
+		"Project Service Item", row_name, {"linked_task": task.name, "task_status": task.status}
+	)
 
-    total_qty = sum(flt(row.qty) for row in doc.custom_service_items)
-    total_completed = sum(flt(row.completed_qty) for row in doc.custom_service_items)
+	if assign_to:
+		from frappe.desk.form.assign_to import add as add_assignment
 
-    if total_qty > 0:
-        pct = round((total_completed / total_qty) * 100, 2)
-        # Update the standard `percent_complete` field on Project
-        frappe.db.set_value("Project", doc.name, "percent_complete", pct, update_modified=False)
+		add_assignment({"doctype": "Task", "name": task.name, "assign_to": [assign_to]})
+
+	return task.name

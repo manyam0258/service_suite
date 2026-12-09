@@ -4,3 +4,5 @@
 
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
+service_suite.patches.v1_0.repair_service_items #2026-12-09.2
+service_suite.patches.v1_0.disable_moved_server_scripts

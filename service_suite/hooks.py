@@ -24,8 +24,18 @@ fixtures = [
         "Task-custom_pending_qty",
         "Task-custom_delivery_date",
         "Task-custom_source_row_name"
-    ]]]}
+    ]]]},
+    {"dt": "Property Setter", "filters": [["name", "in", [
+        "Project-percent_complete_method-options",
+    ]]]},
 ]
+
+required_apps = ["erpnext", "hrms"]
+
+# Adds the "Service Qty" percent-complete method. Inherits ERPNext's Project.
+override_doctype_class = {
+    "Project": "service_suite.overrides.project_class.ServiceSuiteProject",
+}
 
 # DocEvents
 doc_events = {
@@ -35,10 +45,10 @@ doc_events = {
     },
     "Project": {
         "before_insert": "service_suite.overrides.project.copy_from_sales_order",
-        "on_update": "service_suite.overrides.project.update_project_completion"
     },
     "Task": {
-        "before_save": "service_suite.overrides.task.update_qty_on_task_change"
+        "before_save": "service_suite.overrides.task.update_qty_on_task_change",
+        "on_trash": "service_suite.overrides.task.unlink_from_service_row",
     }
 }
 

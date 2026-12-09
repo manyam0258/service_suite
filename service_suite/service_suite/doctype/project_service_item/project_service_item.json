@@ -1,115 +1,116 @@
 {
-  "name": "Project Service Item",
-  "module": "Service Suite",
-  "doctype": "DocType",
-  "istable": 1,
-  "editable_grid": 1,
-  "fields": [
-    {
-      "fieldname": "item_code",
-      "label": "Item Code",
-      "fieldtype": "Link",
-      "options": "Item",
-      "in_list_view": 1,
-      "columns": 2,
-      "reqd": 1
-    },
-    {
-      "fieldname": "item_name",
-      "label": "Item Name",
-      "fieldtype": "Data",
-      "in_list_view": 1,
-      "columns": 2,
-      "fetch_from": "item_code.item_name",
-      "read_only": 1
-    },
-    {
-      "fieldname": "description",
-      "label": "Description",
-      "fieldtype": "Text Editor",
-      "in_list_view": 0
-    },
-    {
-      "fieldname": "delivery_date",
-      "label": "Delivery Date",
-      "fieldtype": "Date",
-      "in_list_view": 1,
-      "columns": 1
-    },
-    {
-      "fieldname": "qty",
-      "label": "Quantity",
-      "fieldtype": "Float",
-      "in_list_view": 1,
-      "columns": 1,
-      "reqd": 1
-    },
-    {
-      "fieldname": "completed_qty",
-      "label": "Completed Qty",
-      "fieldtype": "Float",
-      "in_list_view": 1,
-      "columns": 1,
-      "read_only": 1,
-      "default": "0"
-    },
-    {
-      "fieldname": "pending_qty",
-      "label": "Pending Qty",
-      "fieldtype": "Float",
-      "in_list_view": 1,
-      "columns": 1,
-      "read_only": 1,
-      "default": "0"
-    },
-    {
-      "fieldname": "task_status",
-      "label": "Task Status",
-      "fieldtype": "Select",
-      "options": "Open\nWorking\nPending Review\nOverdue\nCompleted\nCancelled",
-      "in_list_view": 1,
-      "columns": 1,
-      "read_only": 1,
-      "default": "Open"
-    },
-    {
-      "fieldname": "linked_task",
-      "label": "Task",
-      "fieldtype": "Link",
-      "options": "Task",
-      "in_list_view": 1,
-      "columns": 1,
-      "read_only": 1
-    },
-    {
-      "fieldname": "so_detail",
-      "label": "SO Detail",
-      "fieldtype": "Data",
-      "hidden": 1
-    }
-  ],
-  "index_web_pages_for_search": 1,
-  "links": [],
-  "permissions": [
-    {
-      "role": "System Manager",
-      "read": 1,
-      "write": 1,
-      "create": 1,
-      "delete": 1,
-      "export": 1,
-      "print": 1,
-      "report": 1
-    },
-    {
-      "role": "Projects User",
-      "read": 1,
-      "write": 1,
-      "create": 1,
-      "delete": 1
-    }
-  ],
-  "sort_field": "modified",
-  "sort_order": "DESC",
-  "states": []
+ "name": "Project Service Item",
+ "module": "Service Suite",
+ "doctype": "DocType",
+ "istable": 1,
+ "editable_grid": 1,
+ "fields": [
+  {
+   "fieldname": "item_code",
+   "label": "Item Code",
+   "fieldtype": "Link",
+   "options": "Item",
+   "in_list_view": 1,
+   "columns": 2,
+   "reqd": 1
+  },
+  {
+   "fieldname": "item_name",
+   "label": "Item Name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "columns": 2,
+   "fetch_from": "item_code.item_name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "description",
+   "label": "Description",
+   "fieldtype": "Text Editor",
+   "in_list_view": 0
+  },
+  {
+   "fieldname": "delivery_date",
+   "label": "Delivery Date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "qty",
+   "label": "Quantity",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "columns": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "completed_qty",
+   "label": "Completed Qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "pending_qty",
+   "label": "Pending Qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "task_status",
+   "label": "Task Status",
+   "fieldtype": "Select",
+   "options": "Open\nWorking\nPending Review\nPartially Completed\nOverdue\nCompleted\nCancelled",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1,
+   "default": "Open"
+  },
+  {
+   "fieldname": "linked_task",
+   "label": "Task",
+   "fieldtype": "Link",
+   "options": "Task",
+   "in_list_view": 1,
+   "columns": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "so_detail",
+   "label": "SO Detail",
+   "fieldtype": "Data",
+   "hidden": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "report": 1
+  },
+  {
+   "role": "Projects User",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "modified": "2026-12-09 12:00:00.000000"
 }

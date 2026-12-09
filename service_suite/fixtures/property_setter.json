@@ -1,0 +1,14 @@
+[
+ {
+  "doctype": "Property Setter",
+  "name": "Project-percent_complete_method-options",
+  "doc_type": "Project",
+  "doctype_or_field": "DocField",
+  "field_name": "percent_complete_method",
+  "property": "options",
+  "property_type": "Text",
+  "value": "Manual\nTask Completion\nTask Progress\nTask Weight\nService Qty",
+  "is_system_generated": 0,
+  "module": "Service Suite"
+ }
+]

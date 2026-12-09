@@ -1,64 +1,73 @@
 import frappe
+from frappe import _
 from frappe.utils import flt
 
+ROW_DOCTYPE = "Project Service Item"
+
+
 def update_qty_on_task_change(doc, method=None):
-    """
-    On Task save: recalculate pending_qty, update linked
-    Project Service Item row, and refresh Project completion.
-    """
-    total = flt(doc.custom_total_qty)
-    completed = flt(doc.custom_completed_qty)
+	"""Task before_save: validate qty and mirror it onto the source service-item row.
 
-    if completed > total:
-        frappe.throw(
-            f"Completed Qty ({completed}) cannot exceed Total Qty ({total}) for Task {doc.name}"
-        )
+	The Project's percent complete is then recomputed by ERPNext's own
+	Task.on_update -> Project.update_project(), which uses the "Service Qty"
+	method from ServiceSuiteProject. No second writer (assessment defect D1).
+	"""
+	row = _source_row(doc)
+	if row and row.linked_task and row.linked_task != doc.name and frappe.db.exists("Task", row.linked_task):
+		# A duplicate task for a row another task already tracks: don't let it
+		# overwrite that task's progress.
+		frappe.msgprint(
+			_("Service row is tracked by Task {0}; this task's qty is not synced to the project.").format(
+				row.linked_task
+			),
+			indicator="orange",
+			alert=True,
+		)
+		row = None
+	if row:
+		# The service row owns the total; the task can't drift from it (D6).
+		doc.custom_total_qty = flt(row.qty)
 
-    pending = total - completed
-    doc.custom_pending_qty = pending
+	total = flt(doc.custom_total_qty)
+	completed = flt(doc.custom_completed_qty)
+	if completed < 0:
+		frappe.throw(_("Completed Qty cannot be negative"))
+	if completed > total:
+		frappe.throw(
+			_("Completed Qty ({0}) cannot exceed Total Qty ({1}) for Task {2}").format(
+				completed, total, doc.name
+			)
+		)
+	doc.custom_pending_qty = total - completed
 
-    # Sync back to Project Service Item row
-    _sync_to_project_row(doc, completed, pending)
+	if row:
+		frappe.db.set_value(
+			ROW_DOCTYPE,
+			row.name,
+			{
+				"completed_qty": completed,
+				"pending_qty": doc.custom_pending_qty,
+				"task_status": doc.status,
+				"linked_task": doc.name,
+			},
+			update_modified=False,
+		)
 
-def _sync_to_project_row(task_doc, completed_qty, pending_qty):
-    if not task_doc.get("custom_source_row_name"):
-        return
 
-    row_name = task_doc.custom_source_row_name
+def unlink_from_service_row(doc, method=None):
+	"""Task on_trash: free the service row so a new task can be created (D4)."""
+	if not doc.get("custom_source_row_name"):
+		return
+	frappe.db.set_value(
+		ROW_DOCTYPE,
+		{"name": doc.custom_source_row_name, "linked_task": doc.name},
+		{"linked_task": None, "task_status": "Open"},
+		update_modified=False,
+	)
 
-    if not frappe.db.exists("Project Service Item", row_name):
-        return
 
-    frappe.db.set_value(
-        "Project Service Item",
-        row_name,
-        {
-            "completed_qty": completed_qty,
-            "pending_qty":   pending_qty,
-            "task_status":   task_doc.status,
-        },
-        update_modified=False
-    )
-
-    # Recalculate Project percent_complete
-    project_name = frappe.db.get_value(
-        "Project Service Item", row_name, "parent"
-    )
-    if project_name:
-        _recalculate_project_completion(project_name)
-
-def _recalculate_project_completion(project_name):
-    rows = frappe.get_all(
-        "Project Service Item",
-        filters={"parent": project_name, "parentfield": "custom_service_items"},
-        fields=["qty", "completed_qty"]
-    )
-
-    total_qty = sum(flt(r.qty) for r in rows)
-    total_completed = sum(flt(r.completed_qty) for r in rows)
-
-    pct = round((total_completed / total_qty) * 100, 2) if total_qty > 0 else 0.0
-
-    frappe.db.set_value(
-        "Project", project_name, "percent_complete", pct, update_modified=False
-    )
+def _source_row(task_doc):
+	row_name = task_doc.get("custom_source_row_name")
+	if not row_name:
+		return None
+	return frappe.db.get_value(ROW_DOCTYPE, row_name, ["name", "qty", "parent", "linked_task"], as_dict=True)
