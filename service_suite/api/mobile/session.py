@@ -4,6 +4,8 @@ import frappe
 from frappe.query_builder.functions import Sum
 from frappe.utils import flt
 
+from service_suite.api.mobile.utils import receipt_required_above
+
 # Which roles unlock which area of the app. The server still checks the real
 # DocType permissions on every call; this only decides what the home screen shows.
 PERSONA_ROLES = {
@@ -98,6 +100,6 @@ def masters() -> dict:
 			for v in (frappe.get_meta("Vehicle Trip").get_field("vehicle_type").options or "").split("\n")
 			if v
 		],
-		"receipt_required_above": frappe.db.get_single_value("Field App Settings", "receipt_required_above"),
+		"receipt_required_above": receipt_required_above(),
 		"server_time": frappe.utils.now(),
 	}

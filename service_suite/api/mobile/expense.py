@@ -15,6 +15,7 @@ from service_suite.api.mobile.utils import (
 	money_approver,
 	page,
 	parse_json,
+	receipt_required_above,
 	since_filter,
 )
 
@@ -57,7 +58,7 @@ def create_claim(
 	if not frappe.db.exists("Project", project):
 		frappe.throw(_("Project {0} not found").format(project))
 
-	receipt_above = flt(frappe.db.get_single_value("Field App Settings", "receipt_required_above"))
+	receipt_above = receipt_required_above()
 	# On this site claim lines fetch their cost center from the project.
 	cost_center = frappe.db.get_value("Project", project, "cost_center")
 	if not cost_center:

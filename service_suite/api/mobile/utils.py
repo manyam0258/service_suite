@@ -4,7 +4,7 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import cint, get_datetime
+from frappe.utils import cint, flt, get_datetime
 
 MAX_PAGE = 100
 
@@ -100,3 +100,11 @@ def money_approver(project: str | None, employee: str | None) -> str | None:
 
 def has_any_role(*roles: str) -> bool:
 	return bool(set(roles) & set(frappe.get_roles()))
+
+
+def receipt_required_above() -> float:
+	"""Receipt threshold from Field App Settings, falling back to the field's default when never saved."""
+	stored = frappe.db.get_singles_dict("Field App Settings").get("receipt_required_above")
+	if stored is None:
+		stored = frappe.get_meta("Field App Settings").get_field("receipt_required_above").default
+	return flt(stored)

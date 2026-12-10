@@ -5,10 +5,12 @@ import unittest
 import frappe
 from frappe.desk.form import assign_to
 from frappe.tests.utils import FrappeTestCase
-from frappe.utils import add_days, add_to_date, now_datetime, today
+from frappe.utils import add_days, add_to_date, flt, now_datetime, today
 
 from service_suite.api.mobile import advance, checkin, expense, session, tasks, vehicle
+from service_suite.api.mobile.utils import receipt_required_above
 from service_suite.overrides.employee_advance import APPROVED, PENDING
+from service_suite.patches.v1_0 import set_field_app_settings_defaults
 
 ENGINEER = "ss-test-engineer@example.com"
 MANAGER = "ss-test-manager@example.com"
@@ -214,6 +216,16 @@ class TestExpenseClaim(MobileTestCase):
 		frappe.set_user(ACCOUNTS)
 		advance.pay_advance(name, "Cash")
 		return name
+
+	def test_receipt_threshold_uses_default_when_settings_never_saved(self):
+		frappe.db.delete("Singles", {"doctype": "Field App Settings", "field": "receipt_required_above"})
+		self.assertEqual(receipt_required_above(), 500)
+		self.assertEqual(session.masters()["receipt_required_above"], 500)
+
+		set_field_app_settings_defaults.execute()
+		self.assertEqual(
+			flt(frappe.db.get_singles_dict("Field App Settings").get("receipt_required_above")), 500
+		)
 
 	def test_claim_against_advance_with_receipts(self):
 		adv = self.paid_advance()
