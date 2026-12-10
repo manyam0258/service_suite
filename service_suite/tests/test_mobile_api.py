@@ -170,6 +170,29 @@ class TestAdvanceFlow(MobileTestCase):
 		# paying twice is refused
 		self.assertRaises(frappe.ValidationError, advance.pay_advance, name, "Cash")
 
+	def test_advance_cards_carry_approver_payment_and_balance(self):
+		name = self.request(amount=1200)["name"]
+		frappe.set_user(MANAGER)
+		pending = {r.name: r for r in advance.pending_approvals()}
+		self.assertIn("employee_balance", pending[name])
+		self.assertIn(
+			"1,200",
+			frappe.db.get_value("ToDo", {"reference_name": name, "allocated_to": MANAGER}, "description"),
+		)
+		advance.approve_advance(name, "approve")
+
+		frappe.set_user(ACCOUNTS)
+		found = advance.advances_to_pay(search=name)
+		self.assertEqual([r.name for r in found], [name])
+		self.assertEqual(found[0].approver_name, frappe.utils.get_fullname(MANAGER))
+		advance.pay_advance(name, "Cash")
+
+		frappe.set_user(ENGINEER)
+		row = next(r for r in advance.my_advances(limit=100) if r.name == name)
+		self.assertEqual(row.payment["mode_of_payment"], "Cash")
+		self.assertTrue(row.payment["payment_entry"])
+		self.assertEqual(row.balance, 1200)
+
 	def test_cannot_approve_own_advance(self):
 		frappe.set_user(MANAGER)
 		manager_employee = make_employee(MANAGER, self.company)

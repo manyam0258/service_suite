@@ -9,8 +9,9 @@ payment as a Payment Entry, so nothing is paid outside the system.
 import frappe
 from frappe import _
 from frappe.desk.form import assign_to
-from frappe.utils import flt, getdate, now_datetime, today
+from frappe.utils import flt, fmt_money, get_fullname, getdate, now_datetime, today
 
+from service_suite.api.mobile.session import get_advance_balance
 from service_suite.api.mobile.utils import (
 	current_employee,
 	find_by_request_id,
@@ -65,9 +66,7 @@ def my_advances(status: str | None = None, since: str | None = None, start=0, li
 		limit_start=start,
 		limit_page_length=limit,
 	)
-	for row in rows:
-		row["balance"] = _balance(row)
-	return rows
+	return _enrich(rows)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -149,7 +148,9 @@ def request_advance(
 			"assign_to": [approver],
 			"doctype": DOCTYPE,
 			"name": doc.name,
-			"description": _("Approve advance of {0} for {1}").format(amount, doc.employee_name),
+			"description": _("Approve advance of {0} for {1}").format(
+				fmt_money(doc.advance_amount, currency=doc.currency), doc.employee_name
+			),
 		},
 		ignore_permissions=True,
 	)
@@ -163,7 +164,7 @@ def pending_approvals(start=0, limit=50):
 	filters = {"docstatus": 0, "custom_approval_status": PENDING}
 	if not has_any_role(*ADMIN_ROLES):
 		filters["custom_approver"] = frappe.session.user
-	return frappe.get_all(
+	rows = frappe.get_all(
 		DOCTYPE,
 		filters=filters,
 		fields=ADVANCE_FIELDS,
@@ -171,6 +172,7 @@ def pending_approvals(start=0, limit=50):
 		limit_start=start,
 		limit_page_length=limit,
 	)
+	return _enrich(rows, employee_balance=True)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -204,18 +206,27 @@ def approve_advance(name: str, action: str, remark: str | None = None):
 
 
 @frappe.whitelist()
-def advances_to_pay(start=0, limit=50):
-	"""Approved (submitted) advances not yet paid. For accounts."""
+def advances_to_pay(search: str | None = None, start=0, limit=50):
+	"""Approved (submitted) advances not yet paid, oldest first. For accounts.
+
+	search matches the advance ID, employee name or purpose.
+	"""
 	_check_can_pay()
 	start, limit = page(start, limit)
-	return frappe.get_all(
+	or_filters = None
+	if search and search.strip():
+		like = f"%{search.strip()}%"
+		or_filters = [["name", "like", like], ["employee_name", "like", like], ["purpose", "like", like]]
+	rows = frappe.get_all(
 		DOCTYPE,
 		filters={"docstatus": 1, "status": ["in", PAYABLE_STATUSES]},
+		or_filters=or_filters,
 		fields=ADVANCE_FIELDS,
-		order_by="posting_date asc",
+		order_by="posting_date asc, name asc",
 		limit_start=start,
 		limit_page_length=limit,
 	)
+	return _enrich(rows, employee_balance=True)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -302,6 +313,48 @@ def _copy_project_dimensions(pe, project: str | None):
 
 def _balance(row) -> float:
 	return flt(row.get("paid_amount")) - flt(row.get("claimed_amount")) - flt(row.get("return_amount"))
+
+
+def _enrich(rows: list, employee_balance: bool = False) -> list:
+	"""Add what the app shows on advance cards: the open balance, the approver's
+	name, the latest payment and, for approvers and accounts, the employee's
+	total open balance."""
+	payments = _latest_payments([r.name for r in rows if flt(r.paid_amount)])
+	balances = {}
+	for row in rows:
+		row["balance"] = _balance(row)
+		row["approver_name"] = get_fullname(row.custom_approver) if row.custom_approver else None
+		row["payment"] = payments.get(row.name)
+		if employee_balance:
+			if row.employee not in balances:
+				balances[row.employee] = get_advance_balance(row.employee)
+			row["employee_balance"] = balances[row.employee]
+	return rows
+
+
+def _latest_payments(names: list[str]) -> dict:
+	if not names:
+		return {}
+	pe = frappe.qb.DocType("Payment Entry")
+	ref = frappe.qb.DocType("Payment Entry Reference")
+	rows = (
+		frappe.qb.from_(ref)
+		.join(pe)
+		.on(pe.name == ref.parent)
+		.select(
+			ref.reference_name,
+			pe.name.as_("payment_entry"),
+			pe.mode_of_payment,
+			pe.reference_no,
+			pe.reference_date,
+			pe.posting_date,
+		)
+		.where((ref.reference_doctype == DOCTYPE) & ref.reference_name.isin(names) & (pe.docstatus == 1))
+		.orderby(pe.posting_date)
+		.orderby(pe.creation)
+	).run(as_dict=True)
+	# Ordered oldest first, so the latest payment wins.
+	return {r.pop("reference_name"): r for r in rows}
 
 
 def _summary(doc) -> dict:
