@@ -334,6 +334,8 @@ def create_from_so(
 		frappe.throw(_("The planned end date is before the start date."))
 
 	project = _project_from_sales_order(sales_order, ignore_permissions=not can_create)
+	# Project.customer is no_copy in ERPNext, so the mapping leaves it empty.
+	project.customer = so.customer
 	project.custom_project_manager = project_manager
 	if expected_start_date:
 		project.expected_start_date = getdate(expected_start_date)

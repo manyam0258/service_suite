@@ -291,5 +291,6 @@ class TestProjectFromSalesOrder(ProjectTestCase):
 			(doc.sales_order, doc.custom_project_manager, doc.custom_liason_amount), (so, MANAGER, 5000)
 		)
 		self.assertEqual(frappe.db.get_value("Sales Order", so, "project"), made["name"])
+		self.assertEqual(doc.customer, frappe.db.get_value("Sales Order", so, "customer"))
 		self.assertEqual(project.create_from_so(so, MANAGER), {"name": made["name"], "duplicate": True})
 		self.assertNotIn(so, [r.name for r in project.sales_orders_to_plan(search=so)])
