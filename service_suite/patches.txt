@@ -13,3 +13,4 @@ service_suite.patches.v1_0.set_field_app_settings_defaults
 service_suite.patches.v1_0.seed_cost_categories
 service_suite.patches.v1_0.project_manager_role
 service_suite.patches.v1_0.cost_category_master
+service_suite.patches.v1_0.remove_item_division
