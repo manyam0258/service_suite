@@ -3,7 +3,7 @@
 import frappe
 from frappe.utils import add_days, today
 
-from service_suite.api.mobile import purchase
+from service_suite.api.mobile import project, purchase
 from service_suite.profitability import project_money
 from service_suite.tests.test_mobile_api import (
 	ACCOUNTS,
@@ -135,6 +135,15 @@ class TestCaptureBill(MobileTestCase):
 			self.capture(user=MANAGER, project=self.project)
 		# Accounts may capture on any project.
 		self.assertFalse(self.capture(user=ACCOUNTS, project=self.project)["duplicate"])
+
+		# Project 360 tells the app whether to offer "Capture bill".
+		for user, name, expected in (
+			(SITE_PM, self.site_project, True),
+			(MANAGER, self.project, False),
+		):
+			frappe.set_user(user)
+			with self.subTest(user=user):
+				self.assertEqual(project.project_360(name)["permissions"]["can_capture_bill"], expected)
 
 	def test_checks(self):
 		cases = {

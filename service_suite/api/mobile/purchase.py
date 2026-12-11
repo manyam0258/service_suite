@@ -264,22 +264,28 @@ def bills_to_submit(search: str | None = None, start=0, limit=50):
 	return _enrich(rows)
 
 
+def can_capture(project=None) -> bool:
+	"""Whether the session user may capture a bill (on this project, or on any of theirs)."""
+	return _capture_refusal(project) is None
+
+
 def _check_can_capture(project=None) -> None:
+	refusal = _capture_refusal(project)
+	if refusal:
+		frappe.throw(refusal, frappe.PermissionError)
+
+
+def _capture_refusal(project=None) -> str | None:
 	user = frappe.session.user
 	if project is not None:
 		allowed = project.get("custom_project_manager") == user
 	else:
 		allowed = bool(frappe.db.exists("Project", {"custom_project_manager": user, "status": "Open"}))
 	if not (allowed or has_any_role(*CAPTURE_ROLES)):
-		frappe.throw(
-			_("Only the project's manager, purchase staff or accounts can capture bills."),
-			frappe.PermissionError,
-		)
+		return _("Only the project's manager, purchase staff or accounts can capture bills.")
 	if not (frappe.has_permission("Account", "select") or frappe.has_permission("Account", "read")):
-		frappe.throw(
-			_("To capture bills your user also needs the Purchase User role. Ask your administrator."),
-			frappe.PermissionError,
-		)
+		return _("To capture bills your user also needs the Purchase User role. Ask your administrator.")
+	return None
 
 
 def _last_rates(item_codes: list[str]) -> dict:

@@ -13,6 +13,7 @@ from frappe.desk.form.assign_to import add as add_assignment
 from frappe.model.mapper import get_mapped_doc
 from frappe.utils import add_days, flt, get_fullname, getdate, now_datetime, today
 
+from service_suite.api.mobile import purchase
 from service_suite.api.mobile.utils import has_any_role, page, parse_json
 from service_suite.overrides.project import create_task_from_row
 from service_suite.profitability import cost_categories, project_money
@@ -200,6 +201,7 @@ def project_360(name: str) -> dict:
 			"can_plan": _is_planner(project),
 			"can_mark_billed": has_any_role(*BILLING_ROLES),
 			"can_see_money": show_money,
+			"can_capture_bill": project.status == "Open" and purchase.can_capture(project),
 		},
 		"cost_categories": cost_categories(),
 	}
