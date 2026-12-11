@@ -40,6 +40,17 @@ def update_qty_on_task_change(doc, method=None):
 		)
 	doc.custom_pending_qty = total - completed
 
+	# A task with a quantity is done only when all of it is done (OP-3). Checked
+	# when the status changes, so older tasks can still be edited.
+	becomes_completed = doc.status == "Completed" and (doc.is_new() or doc.has_value_changed("status"))
+	if becomes_completed and total > 0 and completed < total:
+		frappe.throw(
+			_("Fill in the completed qty before marking Task {0} Completed: {1} of {2} done.").format(
+				doc.name, completed, total
+			),
+			title=_("Completed qty missing"),
+		)
+
 	if row:
 		frappe.db.set_value(
 			ROW_DOCTYPE,

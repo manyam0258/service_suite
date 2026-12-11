@@ -264,6 +264,17 @@
   "description": "Where purchases of this item count in a project's cost (Project 360 and Project Profitability). Blank counts as Purchases."
  },
  {
+  "default": "0",
+  "description": "Tick for lines like transport or other charges that are billed on a Sales Order but are not work to track: they are left out of the project's service items and tasks.",
+  "doctype": "Custom Field",
+  "dt": "Item",
+  "fieldname": "custom_not_project_service",
+  "fieldtype": "Check",
+  "insert_after": "custom_cost_category",
+  "label": "Not a project service",
+  "name": "Item-custom_not_project_service"
+ },
+ {
   "doctype": "Custom Field",
   "dt": "Project Service Item",
   "fieldname": "custom_create_task_btn",

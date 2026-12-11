@@ -37,24 +37,32 @@ def copy_from_sales_order(doc, method=None):
 		return
 
 	for so_item in so.items:
-		doc.append(
-			"custom_service_items",
-			{
-				"item_code": so_item.item_code,
-				"item_name": so_item.item_name,
-				"description": so_item.description,
-				"delivery_date": so_item.delivery_date,
-				"qty": flt(so_item.qty),
-				"completed_qty": 0.0,
-				"pending_qty": flt(so_item.qty),
-				"so_detail": so_item.name,
-				"task_status": "Open",
-			},
-		)
+		if is_project_service(so_item.item_code):
+			doc.append("custom_service_items", service_row(so_item))
 
 	# Completion follows service quantities unless the user picked a method.
 	if doc.custom_service_items and doc.percent_complete_method in (None, "", "Task Completion"):
 		doc.percent_complete_method = SERVICE_QTY
+
+
+def is_project_service(item_code: str | None) -> bool:
+	"""Generic Sales Order lines (transport and similar charges) stay out of projects and tasks (OP-3)."""
+	return not (item_code and frappe.get_cached_value("Item", item_code, "custom_not_project_service"))
+
+
+def service_row(so_item) -> dict:
+	"""A Project Service Item row for a Sales Order line."""
+	return {
+		"item_code": so_item.item_code,
+		"item_name": so_item.item_name,
+		"description": so_item.description,
+		"delivery_date": so_item.delivery_date,
+		"qty": flt(so_item.qty),
+		"completed_qty": 0.0,
+		"pending_qty": flt(so_item.qty),
+		"so_detail": so_item.name,
+		"task_status": "Open",
+	}
 
 
 @frappe.whitelist(methods=["POST"])

@@ -3,9 +3,14 @@ import unittest
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from service_suite.overrides.project import create_task_from_row
+from service_suite.overrides.project import create_task_from_row, is_project_service
 from service_suite.overrides.project_class import SERVICE_QTY, service_qty_percent
-from service_suite.overrides.sales_order import copy_ad_from_quotation
+from service_suite.overrides.sales_order import (
+	copy_ad_from_quotation,
+	sync_project,
+	sync_project_service_rows,
+)
+from service_suite.tests.test_mobile_purchase import hsn_code
 
 
 def any_record(doctype, filters=None):
@@ -144,6 +149,86 @@ class TestProjectTaskSync(FrappeTestCase):
 			)
 		finally:
 			frappe.set_user("Administrator")
+
+	def test_completed_needs_the_completed_qty(self):
+		project = self.make_project()
+		task = frappe.get_doc(
+			"Task", create_task_from_row(project.name, project.custom_service_items[0].name)
+		)
+		task.custom_completed_qty = 4
+		task.status = "Completed"
+		self.assertRaises(frappe.ValidationError, task.save)
+
+		task.reload()
+		task.custom_completed_qty = 10
+		task.status = "Completed"
+		task.save()
+		self.assertEqual(task.status, "Completed")
+
+	def test_older_completed_tasks_can_still_be_edited(self):
+		project = self.make_project()
+		task_name = create_task_from_row(project.name, project.custom_service_items[0].name)
+		frappe.db.set_value("Task", task_name, {"status": "Completed", "custom_completed_qty": 3})
+		task = frappe.get_doc("Task", task_name)
+		task.description = "Edited later"
+		task.save()
+
+	def test_order_qty_change_flows_to_project_and_task(self):
+		project = self.make_project(qtys=(9, 10))
+		row = project.custom_service_items[0]
+		frappe.db.set_value("Project Service Item", row.name, "so_detail", "_test-so-line-1")
+		task_name = create_task_from_row(project.name, row.name)
+		task = frappe.get_doc("Task", task_name)
+		task.custom_completed_qty = 9
+		task.save()
+		# More work than ordered is refused...
+		task.custom_completed_qty = 19
+		self.assertRaises(frappe.ValidationError, task.save)
+
+		# ...until the order is raised first; then the project and task follow it.
+		line = frappe._dict(name="_test-so-line-1", item_code=self.item, item_name="Line", qty=19)
+		sync_project(project.name, [line])
+		self.assertEqual(frappe.db.get_value("Project Service Item", row.name, "qty"), 19)
+		self.assertEqual(frappe.db.get_value("Task", task_name, "custom_total_qty"), 19)
+		task.reload()
+		task.custom_completed_qty = 19
+		task.save()
+
+		# The order can't drop below what is done.
+		line.qty = 5
+		self.assertRaises(frappe.ValidationError, sync_project, project.name, [line])
+
+	def test_new_order_lines_become_rows_but_generic_lines_stay_out(self):
+		generic = frappe.get_doc(
+			{
+				"doctype": "Item",
+				"item_code": f"_Test Transport {frappe.generate_hash(length=6)}",
+				"item_group": any_record("Item Group", {"is_group": 0}),
+				"stock_uom": any_record("UOM"),
+				"is_stock_item": 0,
+				"custom_not_project_service": 1,
+				**hsn_code(),
+			}
+		).insert()
+		self.assertFalse(is_project_service(generic.name))
+		self.assertTrue(is_project_service(self.item))
+
+		project = self.make_project(qtys=(10,))
+		lines = [
+			frappe._dict(name="_test-new-line", item_code=self.item, item_name="New", qty=4),
+			frappe._dict(name="_test-transport", item_code=generic.name, item_name="Transport", qty=1),
+		]
+		sync_project(project.name, lines)
+		so_details = frappe.get_all(
+			"Project Service Item", filters={"parent": project.name}, pluck="so_detail"
+		)
+		self.assertIn("_test-new-line", so_details)
+		self.assertNotIn("_test-transport", so_details)
+
+	def test_order_update_hook_is_registered(self):
+		events = frappe.get_hooks("doc_events")["Sales Order"]["on_update_after_submit"]
+		self.assertIn("service_suite.overrides.sales_order.sync_project_service_rows", events)
+		self.assertTrue(callable(sync_project_service_rows))
 
 
 class TestSalesOrderDimensions(FrappeTestCase):

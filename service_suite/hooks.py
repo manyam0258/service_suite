@@ -35,6 +35,7 @@ fixtures = [
 		"Expense Claim Detail-custom_receipt",
 		"Expense Claim-custom_client_request_id",
 		"Item-custom_cost_category",
+		"Item-custom_not_project_service",
 		"Project Service Item-custom_create_task_btn",
 		"Project-custom_branch",
 		"Project-custom_budget_items",
@@ -86,6 +87,7 @@ doc_events = {
             "service_suite.overrides.sales_order.copy_ad_from_quotation",
             DIMENSIONS_HOOK,
         ],
+        "on_update_after_submit": "service_suite.overrides.sales_order.sync_project_service_rows",
     },
     "Project": {
         "before_insert": "service_suite.overrides.project.copy_from_sales_order",
