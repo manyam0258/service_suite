@@ -23,6 +23,15 @@ ITEM = "_Test Mobile Bill Item"
 SITE_PM = "ss-test-site-pm@example.com"
 
 
+def hsn_code() -> dict:
+	"""India Compliance (installed on the real site, not in CI) needs a valid HSN/SAC code on every item."""
+	if not frappe.get_meta("Item").has_field("gst_hsn_code"):
+		return {}
+	return {
+		"gst_hsn_code": frappe.db.get_value("Item", {"gst_hsn_code": ("like", "______%")}, "gst_hsn_code")
+	}
+
+
 class TestCaptureBill(MobileTestCase):
 	@classmethod
 	def setUpClass(cls):
@@ -61,10 +70,7 @@ class TestCaptureBill(MobileTestCase):
 					"is_stock_item": 0,
 					"is_purchase_item": 1,
 					"custom_cost_category": "Vehicle",
-					# India Compliance needs a valid HSN/SAC code on every item.
-					"gst_hsn_code": frappe.db.get_value(
-						"Item", {"gst_hsn_code": ("like", "______%")}, "gst_hsn_code"
-					),
+					**hsn_code(),
 				}
 			)
 			.insert()
