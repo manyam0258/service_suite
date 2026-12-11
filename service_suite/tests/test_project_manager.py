@@ -1,4 +1,4 @@
-"""The Project Manager role (OP-1) and claims sanctioned by the project's manager (OP-11)."""
+"""The Project Lead role (OP-1) and claims sanctioned by the project's manager (OP-11)."""
 
 import frappe
 

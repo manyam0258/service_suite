@@ -132,7 +132,7 @@ after_install = [
     "service_suite.service_suite.doctype.project_cost_category.project_cost_category.ensure_categories",
 ]
 
-# Users with only the Project Manager role see their own projects and tasks (OP-1).
+# Users with only the Project Lead role see their own projects and tasks (OP-1).
 permission_query_conditions = {
     "Project": "service_suite.project_manager.project_query_conditions",
     "Task": "service_suite.project_manager.task_query_conditions",

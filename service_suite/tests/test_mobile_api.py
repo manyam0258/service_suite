@@ -95,7 +95,7 @@ class MobileTestCase(FrappeTestCase):
 		super().setUpClass()
 		cls.company = money_company()
 		make_user(ENGINEER, ["Employee", "Projects User"])
-		make_user(MANAGER, ["Employee", "Projects User", "Project Manager"])
+		make_user(MANAGER, ["Employee", "Projects User", "Project Lead"])
 		make_user(ACCOUNTS, ["Accounts User", "Expense Approver", "Employee"])
 		make_user(OUTSIDER, ["Employee", "Projects User"])
 		make_user(NO_EMPLOYEE, ["Projects User"])

@@ -37,7 +37,7 @@ class TestCaptureBill(MobileTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		make_user(SITE_PM, ["Employee", "Projects User", "Sales User", "Project Manager"])
+		make_user(SITE_PM, ["Employee", "Projects User", "Sales User", "Project Lead"])
 		cls.site_project = (
 			frappe.get_doc(
 				{
@@ -137,11 +137,11 @@ class TestCaptureBill(MobileTestCase):
 			purchase.capture_options()
 		with self.assertRaises(frappe.PermissionError):
 			self.capture(project=self.project)
-		# A manager who lost the Project Manager role cannot pick accounts and is told so.
+		# A manager who lost the Project Lead role cannot pick accounts and is told so.
 		frappe.set_user("Administrator")
 		frappe.get_doc("User", MANAGER).remove_roles(ROLE)
 		try:
-			with self.assertRaisesRegex(frappe.PermissionError, "Project Manager"):
+			with self.assertRaisesRegex(frappe.PermissionError, "Project Lead"):
 				self.capture(user=MANAGER, project=self.project)
 			frappe.set_user(MANAGER)
 			self.assertFalse(project.project_360(self.project)["permissions"]["can_capture_bill"])

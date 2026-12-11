@@ -31,7 +31,7 @@ class ServiceSuiteProject(EmployeeProject):
 	def validate_project_manager(self):
 		"""Every new project needs a manager: advances route to them for approval.
 
-		The manager must have the Project Manager role (OP-1). Existing projects
+		The manager must have the Project Lead role (OP-1). Existing projects
 		are not forced, so older records still save.
 		Set flags.ignore_project_manager to skip (imports, scripts).
 		"""

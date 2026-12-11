@@ -1,4 +1,4 @@
-"""Create the Project Manager role and give it to everyone who manages a project now (OP-1)."""
+"""Create the Project Lead role and give it to everyone who manages a project now (OP-1)."""
 
 import frappe
 

@@ -1,6 +1,6 @@
 frappe.ui.form.on('Project', {
     setup: function(frm) {
-        // Only users with the Project Manager role can manage a project (OP-1).
+        // Only users with the Project Lead role can manage a project (OP-1).
         frm.set_query('custom_project_manager', () => ({
             query: 'service_suite.project_manager.users_query'
         }));

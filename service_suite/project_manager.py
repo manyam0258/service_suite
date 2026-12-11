@@ -1,9 +1,11 @@
-"""The Project Manager role (OP-1).
+"""The Project Lead role (OP-1).
 
-A project manager runs their own projects: on the desk they see and edit those
-projects and their tasks; in the app they capture supplier bills, approve their
-team's advances and sanction their team's expense claims (HRMS shares each claim
-with its approver). Only users with this role can be set as a project's manager.
+Named "Project Lead" so it is not confused with ERPNext's "Projects Manager".
+A project lead is the person set as a project's manager. They run their own
+projects: on the desk they see and edit those projects and their tasks; in the
+app they capture supplier bills, approve their team's advances and sanction their
+team's expense claims (HRMS shares each claim with its approver). Only users with
+this role can be set as a project's manager.
 
 Users who also have Projects User or Projects Manager keep seeing every project.
 """
@@ -12,7 +14,7 @@ import frappe
 from frappe import _
 from frappe.permissions import add_permission, update_permission_property
 
-ROLE = "Project Manager"
+ROLE = "Project Lead"
 # Roles that already see every project and task.
 SEES_ALL_PROJECTS = ("Projects User", "Projects Manager", "System Manager")
 
@@ -56,7 +58,7 @@ def validate_manager(user: str) -> None:
 	if ROLE not in frappe.get_roles(user):
 		frappe.throw(
 			_("{0} can't manage projects yet: give them the {1} role first.").format(user, ROLE),
-			title=_("Not a Project Manager"),
+			title=_("Not a Project Lead"),
 		)
 
 
@@ -100,7 +102,7 @@ def has_task_permission(doc, ptype=None, user=None, debug=False):
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
 def users_query(doctype, txt, searchfield, start, page_len, filters):
-	"""Enabled users with the Project Manager role, for the Project Manager field."""
+	"""Enabled users with the Project Lead role, for the Project Manager field."""
 	return frappe.db.sql(
 		"""
 		select u.name, u.full_name
