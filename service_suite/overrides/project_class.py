@@ -15,6 +15,8 @@ from frappe import _
 from frappe.utils import flt, fmt_money
 from hrms.overrides.employee_project import EmployeeProject
 
+from service_suite.project_manager import validate_manager
+
 SERVICE_QTY = "Service Qty"
 SERVICE_ITEM_DOCTYPE = "Project Service Item"
 
@@ -29,11 +31,17 @@ class ServiceSuiteProject(EmployeeProject):
 	def validate_project_manager(self):
 		"""Every new project needs a manager: advances route to them for approval.
 
-		Existing projects are not forced, so older records still save.
+		The manager must have the Project Manager role (OP-1). Existing projects
+		are not forced, so older records still save.
 		Set flags.ignore_project_manager to skip (imports, scripts).
 		"""
-		if self.is_new() and not self.get("custom_project_manager") and not self.flags.ignore_project_manager:
+		if self.flags.ignore_project_manager:
+			return
+		manager = self.get("custom_project_manager")
+		if self.is_new() and not manager:
 			frappe.throw(_("Please set the Project Manager"), title=_("Project Manager Required"))
+		if manager and (self.is_new() or self.has_value_changed("custom_project_manager")):
+			validate_manager(manager)
 
 	def set_total_budget(self):
 		self.custom_total_budget = sum(

@@ -116,11 +116,30 @@ for _doctype in (
 ):
     doc_events.setdefault(_doctype, {})["validate"] = DIMENSIONS_HOOK
 
+# The project's manager sanctions its expense claims (OP-11).
+doc_events["Expense Claim"]["validate"] = [
+    DIMENSIONS_HOOK,
+    "service_suite.overrides.expense_claim.set_project_approver",
+]
+
 # DocType JS
 doctype_js = {
     "Project": "public/js/project.js"
 }
 
+after_install = "service_suite.project_manager.ensure_role"
+
+# Users with only the Project Manager role see their own projects and tasks (OP-1).
+permission_query_conditions = {
+    "Project": "service_suite.project_manager.project_query_conditions",
+    "Task": "service_suite.project_manager.task_query_conditions",
+}
+
+has_permission = {
+    "Project": "service_suite.project_manager.has_project_permission",
+    "Task": "service_suite.project_manager.has_task_permission",
+}
+
 # Documentation
-# To configure accounting dimensions, please ensure the Link options 
+# To configure accounting dimensions, please ensure the Link options
 # in the custom fields match your actual dimension masters.

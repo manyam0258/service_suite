@@ -1,7 +1,7 @@
 """Expense claims against a project (and optionally an advance), with receipt photos.
 
-The engineer creates a draft claim; accounts sanctions it (approves or
-rejects) and submits it, per the agreed flow.
+The engineer creates a draft claim; the project's manager sanctions it
+(approves or rejects) and submits it (OP-11).
 """
 
 import frappe
@@ -136,18 +136,25 @@ def my_claims(since: str | None = None, start=0, limit=20):
 
 @frappe.whitelist()
 def claims_to_sanction(start=0, limit=50):
-	"""Draft claims the session user may sanction (needs submit permission on Expense Claim)."""
-	if not frappe.has_permission(DOCTYPE, "submit"):
-		return []
+	"""Draft claims waiting for the session user to sanction.
+
+	The project's manager sanctions (OP-11): each user sees the claims routed to
+	them. Users who may submit any claim (accounts, HR) also see claims with no
+	approver.
+	"""
+	user = frappe.session.user
 	start, limit = page(start, limit)
-	return frappe.get_list(
-		DOCTYPE,
-		filters={"docstatus": 0, "approval_status": "Draft"},
-		fields=CLAIM_FIELDS,
-		order_by="posting_date asc",
-		limit_start=start,
-		limit_page_length=limit,
-	)
+	args = dict(fields=CLAIM_FIELDS, order_by="posting_date asc", limit_start=start, limit_page_length=limit)
+	filters = {"docstatus": 0, "approval_status": "Draft"}
+	if frappe.has_permission(DOCTYPE, "submit"):
+		return frappe.get_list(
+			DOCTYPE,
+			filters=filters,
+			or_filters=[["expense_approver", "=", user], ["expense_approver", "is", "not set"]],
+			**args,
+		)
+	# A project manager may have no role on claims: HRMS shares each claim with its approver.
+	return frappe.get_all(DOCTYPE, filters={**filters, "expense_approver": user}, **args)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -160,13 +167,16 @@ def sanction_claim(name: str, action: str, remark: str | None = None):
 		return {f: doc.get(f) for f in CLAIM_FIELDS}  # replay
 	if doc.docstatus != 0:
 		frappe.throw(_("Expense Claim {0} is already {1}.").format(name, doc.status))
-	doc.check_permission("submit")
+	if doc.expense_approver != frappe.session.user:
+		doc.check_permission("submit")
 	if frappe.db.get_value("Employee", doc.employee, "user_id") == frappe.session.user:
 		frappe.throw(_("You cannot sanction your own claim."), frappe.PermissionError)
 	if action == "reject" and not (remark or "").strip():
 		frappe.throw(_("Please give a reason for rejecting."))
 
 	doc.approval_status = SANCTION_ACTIONS[action]
+	# HRMS lets only some roles set the approval status; the approver was checked above.
+	doc.flags.ignore_permissions = True
 	doc.submit()
 	if remark:
 		doc.add_comment("Comment", remark)

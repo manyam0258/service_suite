@@ -95,7 +95,7 @@ class MobileTestCase(FrappeTestCase):
 		super().setUpClass()
 		cls.company = money_company()
 		make_user(ENGINEER, ["Employee", "Projects User"])
-		make_user(MANAGER, ["Employee", "Projects User"])
+		make_user(MANAGER, ["Employee", "Projects User", "Project Manager"])
 		make_user(ACCOUNTS, ["Accounts User", "Expense Approver", "Employee"])
 		make_user(OUTSIDER, ["Employee", "Projects User"])
 		make_user(NO_EMPLOYEE, ["Projects User"])
@@ -282,9 +282,12 @@ class TestExpenseClaim(MobileTestCase):
 		self.assertEqual(frappe.db.get_value("File", {"file_url": receipt}, "attached_to_name"), claim.name)
 		self.assertTrue(expense.create_claim(self.project, [], client_request_id="claim-1")["duplicate"])
 
-		# the engineer cannot sanction; accounts can
+		# the engineer cannot sanction; the project's manager can (OP-11)
+		self.assertEqual(claim.expense_approver, MANAGER)
 		self.assertRaises(frappe.PermissionError, expense.sanction_claim, claim.name, "approve")
 		frappe.set_user(ACCOUNTS)
+		self.assertNotIn(claim.name, [c.name for c in expense.claims_to_sanction()])
+		frappe.set_user(MANAGER)
 		self.assertIn(claim.name, [c.name for c in expense.claims_to_sanction()])
 		out = expense.sanction_claim(claim.name, "approve")
 		self.assertEqual(out["docstatus"], 1)

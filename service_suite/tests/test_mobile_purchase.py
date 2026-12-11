@@ -5,6 +5,7 @@ from frappe.utils import add_days, today
 
 from service_suite.api.mobile import project, purchase
 from service_suite.profitability import project_money
+from service_suite.project_manager import ROLE
 from service_suite.tests.test_mobile_api import (
 	ACCOUNTS,
 	ENGINEER,
@@ -36,7 +37,7 @@ class TestCaptureBill(MobileTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		make_user(SITE_PM, ["Employee", "Projects User", "Sales User"])
+		make_user(SITE_PM, ["Employee", "Projects User", "Sales User", "Project Manager"])
 		cls.site_project = (
 			frappe.get_doc(
 				{
@@ -136,16 +137,24 @@ class TestCaptureBill(MobileTestCase):
 			purchase.capture_options()
 		with self.assertRaises(frappe.PermissionError):
 			self.capture(project=self.project)
-		# A project manager who cannot see Accounts is told to ask for Purchase User.
-		with self.assertRaisesRegex(frappe.PermissionError, "Purchase User"):
-			self.capture(user=MANAGER, project=self.project)
+		# A manager who lost the Project Manager role cannot pick accounts and is told so.
+		frappe.set_user("Administrator")
+		frappe.get_doc("User", MANAGER).remove_roles(ROLE)
+		try:
+			with self.assertRaisesRegex(frappe.PermissionError, "Project Manager"):
+				self.capture(user=MANAGER, project=self.project)
+			frappe.set_user(MANAGER)
+			self.assertFalse(project.project_360(self.project)["permissions"]["can_capture_bill"])
+		finally:
+			frappe.set_user("Administrator")
+			frappe.get_doc("User", MANAGER).add_roles(ROLE)
 		# Accounts may capture on any project.
 		self.assertFalse(self.capture(user=ACCOUNTS, project=self.project)["duplicate"])
 
 		# Project 360 tells the app whether to offer "Capture bill".
 		for user, name, expected in (
 			(SITE_PM, self.site_project, True),
-			(MANAGER, self.project, False),
+			(MANAGER, self.project, True),
 		):
 			frappe.set_user(user)
 			with self.subTest(user=user):

@@ -284,7 +284,9 @@ def _capture_refusal(project=None) -> str | None:
 	if not (allowed or has_any_role(*CAPTURE_ROLES)):
 		return _("Only the project's manager, purchase staff or accounts can capture bills.")
 	if not (frappe.has_permission("Account", "select") or frappe.has_permission("Account", "read")):
-		return _("To capture bills your user also needs the Purchase User role. Ask your administrator.")
+		return _(
+			"To capture bills your user also needs the Project Manager (or Purchase User) role. Ask your administrator."
+		)
 	return None
 
 

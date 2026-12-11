@@ -33,7 +33,7 @@ class TestDimensions(FrappeTestCase):
 		make("Division", "division", OTHER_DIVISION)
 		make("Sub Division", "sub_division", SUB_DIVISION)
 		make("Liaison Type", "order_type", LIAISON)
-		make_user(MANAGER, ["Employee", "Projects User"])
+		make_user(MANAGER, ["Employee", "Projects User", "Project Manager"])
 		company = frappe.db.get_value("Company", {}, "name")
 		cls.cost_center = frappe.get_cached_value("Company", company, "cost_center")
 		cls.project = cls.make_project(company, DIVISION)

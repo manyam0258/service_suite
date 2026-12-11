@@ -11,3 +11,4 @@ service_suite.patches.v1_0.backfill_project_manager
 service_suite.patches.v1_0.seed_mobile_workspaces
 service_suite.patches.v1_0.set_field_app_settings_defaults
 service_suite.patches.v1_0.seed_cost_categories
+service_suite.patches.v1_0.project_manager_role

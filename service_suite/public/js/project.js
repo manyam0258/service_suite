@@ -1,4 +1,10 @@
 frappe.ui.form.on('Project', {
+    setup: function(frm) {
+        // Only users with the Project Manager role can manage a project (OP-1).
+        frm.set_query('custom_project_manager', () => ({
+            query: 'service_suite.project_manager.users_query'
+        }));
+    },
     refresh: function(frm) {
         // Apply styling to the grid to make the button look nice
         $('.grid-row[data-fieldname="custom_service_items"] .btn-custom_create_task_btn').addClass('btn-primary btn-xs');
