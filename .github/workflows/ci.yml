@@ -73,8 +73,12 @@ jobs:
             ${{ runner.os }}-yarn-
 
       - name: Install MariaDB Client
-        # ubuntu-latest (24.04) no longer has mariadb-client-10.6; the current client works with the 10.6 server.
-        run: sudo apt-get update && sudo apt-get install -y mariadb-client
+        # ubuntu-latest no longer has mariadb-client-10.6. The current client asks for SSL by
+        # default, which the test database does not offer, so turn it off for every client call
+        # (ours and the ones bench makes).
+        run: |
+          sudo apt-get update && sudo apt-get install -y mariadb-client
+          printf '[client]\nskip-ssl\n' > ~/.my.cnf
 
       - name: Setup
         run: |
