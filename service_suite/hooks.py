@@ -76,10 +76,16 @@ override_doctype_class = {
 }
 
 # DocEvents
+# Accounting dimensions follow the project, and item rows follow the header (OP-9, OP-13).
+DIMENSIONS_HOOK = "service_suite.overrides.dimensions.apply"
+
 doc_events = {
     "Sales Order": {
         "before_insert": "service_suite.overrides.sales_order.copy_ad_from_quotation",
-        "validate": "service_suite.overrides.sales_order.copy_ad_from_quotation"
+        "validate": [
+            "service_suite.overrides.sales_order.copy_ad_from_quotation",
+            DIMENSIONS_HOOK,
+        ],
     },
     "Project": {
         "before_insert": "service_suite.overrides.project.copy_from_sales_order",
@@ -89,9 +95,24 @@ doc_events = {
         "on_trash": "service_suite.overrides.task.unlink_from_service_row",
     },
     "Employee Advance": {
+        "validate": DIMENSIONS_HOOK,
         "before_submit": "service_suite.overrides.employee_advance.check_approval_before_submit",
     },
 }
+
+for _doctype in (
+    "Sales Invoice",
+    "Delivery Note",
+    "Payment Entry",
+    "Journal Entry",
+    "Material Request",
+    "Purchase Order",
+    "Purchase Receipt",
+    "Purchase Invoice",
+    "Stock Entry",
+    "Expense Claim",
+):
+    doc_events.setdefault(_doctype, {})["validate"] = DIMENSIONS_HOOK
 
 # DocType JS
 doctype_js = {
