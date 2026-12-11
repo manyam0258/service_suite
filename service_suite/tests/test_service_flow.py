@@ -233,6 +233,8 @@ class TestProjectTaskSync(FrappeTestCase):
 
 class TestSalesOrderDimensions(FrappeTestCase):
 	def test_fills_only_empty_fields(self):
+		if not all(frappe.db.has_column("Quotation", f) for f in ("custom_division", "custom_branch")):
+			self.skipTest("Quotation has no dimension fields on this site")
 		quotation = frappe.db.get_value(
 			"Quotation", {"custom_division": ["is", "set"], "custom_branch": ["is", "set"]}, "name"
 		)
