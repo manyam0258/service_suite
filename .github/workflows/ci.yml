@@ -73,7 +73,8 @@ jobs:
             ${{ runner.os }}-yarn-
 
       - name: Install MariaDB Client
-        run: sudo apt-get install mariadb-client-10.6
+        # ubuntu-latest (24.04) no longer has mariadb-client-10.6; the current client works with the 10.6 server.
+        run: sudo apt-get update && sudo apt-get install -y mariadb-client
 
       - name: Setup
         run: |
