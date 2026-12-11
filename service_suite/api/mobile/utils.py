@@ -98,6 +98,28 @@ def money_approver(project: str | None, employee: str | None) -> str | None:
 	return None
 
 
+def copy_project_dimensions(doc, project: str | None):
+	"""Set the project and its cost center, branch, division and sub-division on a document or row."""
+	if not project:
+		return
+	doc.project = project
+	values = frappe.db.get_value(
+		"Project",
+		project,
+		["cost_center", "custom_branch", "custom_division", "custom_sub_division"],
+		as_dict=True,
+	)
+	if values.cost_center:
+		doc.cost_center = values.cost_center
+	for target, source in (
+		("branch", "custom_branch"),
+		("division", "custom_division"),
+		("sub_division", "custom_sub_division"),
+	):
+		if doc.meta.has_field(target) and not doc.get(target) and values.get(source):
+			doc.set(target, values.get(source))
+
+
 def has_any_role(*roles: str) -> bool:
 	return bool(set(roles) & set(frappe.get_roles()))
 

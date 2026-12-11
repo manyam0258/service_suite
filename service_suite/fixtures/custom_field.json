@@ -450,6 +450,19 @@
  },
  {
   "doctype": "Custom Field",
+  "dt": "Purchase Invoice",
+  "fieldname": "custom_client_request_id",
+  "fieldtype": "Data",
+  "hidden": 1,
+  "insert_after": "remarks",
+  "label": "Client Request ID",
+  "name": "Purchase Invoice-custom_client_request_id",
+  "no_copy": 1,
+  "read_only": 1,
+  "unique": 1
+ },
+ {
+  "doctype": "Custom Field",
   "dt": "Task",
   "fieldname": "custom_completed_qty",
   "fieldtype": "Float",

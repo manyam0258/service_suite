@@ -13,6 +13,7 @@ from frappe.utils import flt, fmt_money, get_fullname, getdate, now_datetime, to
 
 from service_suite.api.mobile.session import get_advance_balance
 from service_suite.api.mobile.utils import (
+	copy_project_dimensions,
 	current_employee,
 	find_by_request_id,
 	has_any_role,
@@ -258,7 +259,7 @@ def pay_advance(
 	pe.mode_of_payment = mode_of_payment
 	pe.reference_no = reference_no
 	pe.reference_date = getdate(reference_date) if reference_date else (today() if reference_no else None)
-	_copy_project_dimensions(pe, doc.custom_project)
+	copy_project_dimensions(pe, doc.custom_project)
 	pe.insert()
 	pe.submit()
 
@@ -288,27 +289,6 @@ def _check_can_approve(doc):
 def _check_can_pay():
 	if not frappe.has_permission("Payment Entry", "submit"):
 		frappe.throw(_("Only accounts can pay advances."), frappe.PermissionError)
-
-
-def _copy_project_dimensions(pe, project: str | None):
-	if not project:
-		return
-	pe.project = project
-	values = frappe.db.get_value(
-		"Project",
-		project,
-		["cost_center", "custom_branch", "custom_division", "custom_sub_division"],
-		as_dict=True,
-	)
-	if values.cost_center:
-		pe.cost_center = values.cost_center
-	for target, source in (
-		("branch", "custom_branch"),
-		("division", "custom_division"),
-		("sub_division", "custom_sub_division"),
-	):
-		if pe.meta.has_field(target) and not pe.get(target) and values.get(source):
-			pe.set(target, values.get(source))
 
 
 def _balance(row) -> float:

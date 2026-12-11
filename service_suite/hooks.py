@@ -53,6 +53,7 @@ fixtures = [
 		"Project-custom_tally_invoice_ref",
 		"Project-custom_tally_section",
 		"Project-custom_total_budget",
+		"Purchase Invoice-custom_client_request_id",
 		"Task-custom_completed_qty",
 		"Task-custom_delivery_date",
 		"Task-custom_item_code",
