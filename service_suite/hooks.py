@@ -127,7 +127,10 @@ doctype_js = {
     "Project": "public/js/project.js"
 }
 
-after_install = "service_suite.project_manager.ensure_role"
+after_install = [
+    "service_suite.project_manager.ensure_role",
+    "service_suite.service_suite.doctype.project_cost_category.project_cost_category.ensure_categories",
+]
 
 # Users with only the Project Manager role see their own projects and tasks (OP-1).
 permission_query_conditions = {

@@ -5,6 +5,7 @@ from frappe.query_builder.functions import Sum
 from frappe.utils import flt
 
 from service_suite.api.mobile.utils import receipt_required_above
+from service_suite.profitability import cost_categories
 
 # Which roles unlock which area of the app. The server still checks the real
 # DocType permissions on every call; this only decides what the home screen shows.
@@ -92,9 +93,7 @@ def masters() -> dict:
 		"modes_of_payment": frappe.get_all(
 			"Mode of Payment", filters={"enabled": 1}, fields=["name", "type"], order_by="name"
 		),
-		"cost_categories": (
-			frappe.get_meta("Project Budget Item").get_field("cost_category").options or ""
-		).split("\n"),
+		"cost_categories": cost_categories(),
 		"vehicle_types": [
 			v
 			for v in (frappe.get_meta("Vehicle Trip").get_field("vehicle_type").options or "").split("\n")

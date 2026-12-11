@@ -27,8 +27,8 @@ FALLBACK_EXPENSE = "Other"
 
 
 def cost_categories() -> list[str]:
-	options = frappe.get_meta("Project Budget Item").get_field("cost_category").options or ""
-	return [option for option in options.split("\n") if option]
+	"""Project cost categories in display order (a master, OP-8)."""
+	return frappe.get_all("Project Cost Category", order_by="sort_order asc, name asc", pluck="name")
 
 
 def project_money(projects: list[str]) -> dict[str, dict]:

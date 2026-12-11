@@ -232,11 +232,11 @@
   "doctype": "Custom Field",
   "dt": "Expense Claim Type",
   "fieldname": "custom_cost_category",
-  "fieldtype": "Select",
+  "fieldtype": "Link",
   "insert_after": "description",
   "label": "Project Cost Category",
   "name": "Expense Claim Type-custom_cost_category",
-  "options": "\nPurchases\nTravel\nFood and Stay\nVehicle\nLiaison\nLabour and Subcontract\nOther",
+  "options": "Project Cost Category",
   "description": "Where claims of this type count in a project's cost (Project 360 and Project Profitability). Blank counts as Other."
  },
  {
@@ -256,11 +256,11 @@
   "doctype": "Custom Field",
   "dt": "Item",
   "fieldname": "custom_cost_category",
-  "fieldtype": "Select",
+  "fieldtype": "Link",
   "insert_after": "item_group",
   "label": "Project Cost Category",
   "name": "Item-custom_cost_category",
-  "options": "\nPurchases\nTravel\nFood and Stay\nVehicle\nLiaison\nLabour and Subcontract\nOther",
+  "options": "Project Cost Category",
   "description": "Where purchases of this item count in a project's cost (Project 360 and Project Profitability). Blank counts as Purchases."
  },
  {
