@@ -2,9 +2,9 @@ from . import __version__ as app_version
 
 app_name = "service_suite"
 app_title = "Service Suite"
-app_publisher = "Antigravity"
+app_publisher = "Surendhranath"
 app_description = "ERPNext service enhancements for accounting dimensions, project management"
-app_email = "antigravity@google.com"
+app_email = "manyam.surendhranath@gmail.com"
 app_license = "mit"
 
 # Fixtures
