@@ -96,8 +96,11 @@ doc_events = {
         "before_save": "service_suite.overrides.task.update_qty_on_task_change",
         "on_trash": "service_suite.overrides.task.unlink_from_service_row",
     },
+    # The app's approval steps, on the desk too (OP-18).
     "Employee Advance": {
-        "validate": DIMENSIONS_HOOK,
+        "onload": "service_suite.overrides.employee_advance.set_form_state",
+        "validate": [DIMENSIONS_HOOK, "service_suite.overrides.employee_advance.start_approval"],
+        "on_update": "service_suite.overrides.employee_advance.ask_approver",
         "before_submit": "service_suite.overrides.employee_advance.check_approval_before_submit",
     },
 }

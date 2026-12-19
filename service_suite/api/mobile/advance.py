@@ -4,29 +4,35 @@ An advance raised here is a draft Employee Advance with approval status
 "Pending Approval", assigned to the approver (the project's manager, else the
 employee's expense approver). Approving submits it; accounts then records the
 payment as a Payment Entry, so nothing is paid outside the system.
+
+Who may raise and approve, and on which projects, is checked by the document
+itself (overrides/employee_advance.py), so the desk follows the same rules.
 """
 
 import frappe
 from frappe import _
 from frappe.desk.form import assign_to
-from frappe.utils import flt, fmt_money, get_fullname, getdate, now_datetime, today
+from frappe.utils import flt, get_fullname, getdate, now_datetime, today
 
 from service_suite.api.mobile.session import get_advance_balance
 from service_suite.api.mobile.utils import (
+	check_not_changed,
 	copy_project_dimensions,
 	current_employee,
 	find_by_request_id,
 	has_any_role,
-	money_approver,
 	page,
 	since_filter,
 )
-from service_suite.overrides.employee_advance import APPROVED, PENDING, REJECTED
+from service_suite.overrides.employee_advance import (
+	ADMIN_ROLES,
+	APPROVED,
+	DOCTYPE,
+	PENDING,
+	REJECTED,
+	approval_refusal,
+)
 
-DOCTYPE = "Employee Advance"
-# Roles that may raise an advance for someone else, or approve any advance.
-ADMIN_ROLES = ("System Manager", "HR Manager")
-RAISE_FOR_OTHERS_ROLES = (*ADMIN_ROLES, "Projects Manager", "HR User")
 PAYABLE_STATUSES = ("Unpaid",)
 
 ADVANCE_FIELDS = [
@@ -85,34 +91,8 @@ def request_advance(
 
 	me = current_employee(required=not employee)
 	target = employee or me.name
-	for_other = not me or target != me.name
-	if for_other and not _can_raise_for_others(project):
-		frappe.throw(
-			_("Only the project manager can raise an advance for another employee."), frappe.PermissionError
-		)
-
-	amount = flt(amount)
-	if amount <= 0:
-		frappe.throw(_("Amount must be greater than zero."))
-	if not (purpose or "").strip():
-		frappe.throw(_("Purpose is required."))
-	project_status = frappe.db.get_value("Project", project, "status")
-	if not project_status:
+	if not frappe.db.exists("Project", project):
 		frappe.throw(_("Project {0} not found").format(project))
-	if project_status != "Open":
-		frappe.throw(
-			_("Project {0} is {1}; advances can only be raised on open projects.").format(
-				project, project_status
-			)
-		)
-
-	approver = money_approver(project, target)
-	if not approver:
-		frappe.throw(
-			_("No approver found. Set the Project Manager on {0} or the employee's Expense Approver.").format(
-				project
-			)
-		)
 
 	company = frappe.db.get_value("Employee", target, "company")
 	doc = frappe.get_doc(
@@ -123,39 +103,19 @@ def request_advance(
 			"posting_date": today(),
 			"currency": frappe.get_cached_value("Company", company, "default_currency"),
 			"exchange_rate": 1,
-			"purpose": purpose.strip(),
-			"advance_amount": amount,
+			"purpose": (purpose or "").strip(),
+			"advance_amount": flt(amount),
 			"advance_account": frappe.get_cached_value(
 				"Company", company, "default_employee_advance_account"
 			),
 			"custom_project": project,
-			"custom_approval_status": PENDING,
-			"custom_approver": approver,
 			"custom_client_request_id": client_request_id,
 		}
 	)
-	# A project manager raising for a team member may not hold Employee
-	# permission on that person; authority was checked above.
-	doc.insert(ignore_permissions=for_other)
-
-	# The approver may hold no Employee Advance permission; share it with them
-	# directly (the requester need not have share rights).
-	if not frappe.has_permission(DOCTYPE, "read", doc=doc, user=approver):
-		frappe.share.add_docshare(
-			DOCTYPE, doc.name, approver, read=1, write=1, flags={"ignore_share_permission": True}
-		)
-	assign_to._add(
-		{
-			"assign_to": [approver],
-			"doctype": DOCTYPE,
-			"name": doc.name,
-			"description": _("Approve advance of {0} for {1}").format(
-				fmt_money(doc.advance_amount, currency=doc.currency), doc.employee_name
-			),
-		},
-		ignore_permissions=True,
-	)
-	return {"name": doc.name, "approver": approver, "duplicate": False}
+	# A project manager raising for a team member may not hold Employee permission
+	# on that person; the document checks that they may raise it.
+	doc.insert(ignore_permissions=not me or target != me.name)
+	return {"name": doc.name, "approver": doc.custom_approver, "duplicate": False}
 
 
 @frappe.whitelist()
@@ -177,18 +137,24 @@ def pending_approvals(start=0, limit=50):
 
 
 @frappe.whitelist(methods=["POST"])
-def approve_advance(name: str, action: str, remark: str | None = None):
-	"""action: "approve" (submits the advance) or "reject"."""
+def approve_advance(name: str, action: str, remark: str | None = None, modified: str | None = None):
+	"""action: "approve" (submits the advance) or "reject".
+
+	modified: the version the approver is looking at (sent by the desk form); an
+	advance edited since then is refused, as Frappe's own Submit would.
+	"""
 	if action not in ("approve", "reject"):
 		frappe.throw(_("Action must be approve or reject."))
 
 	doc = frappe.get_doc(DOCTYPE, name)
+	if refusal := approval_refusal(doc):
+		frappe.throw(refusal, frappe.PermissionError)
 	target_status = APPROVED if action == "approve" else REJECTED
 	if doc.custom_approval_status == target_status:
 		return _summary(doc)  # replay
 	if doc.docstatus != 0 or doc.custom_approval_status != PENDING:
 		frappe.throw(_("Advance {0} is not waiting for approval.").format(name))
-	_check_can_approve(doc)
+	check_not_changed(doc, modified)
 	if action == "reject" and not (remark or "").strip():
 		frappe.throw(_("Please give a reason for rejecting."))
 
@@ -196,6 +162,7 @@ def approve_advance(name: str, action: str, remark: str | None = None):
 	doc.custom_approver = frappe.session.user
 	doc.custom_approved_on = now_datetime()
 	doc.custom_approval_remark = remark
+	doc.flags.approval_decision = True
 	doc.flags.ignore_permissions = True  # the approver needs no submit right on advances
 	if action == "approve":
 		doc.submit()
@@ -265,25 +232,6 @@ def pay_advance(
 
 	doc.reload()
 	return {"payment_entry": pe.name, **_summary(doc)}
-
-
-def _can_raise_for_others(project: str) -> bool:
-	if has_any_role(*RAISE_FOR_OTHERS_ROLES):
-		return True
-	return frappe.db.get_value("Project", project, "custom_project_manager") == frappe.session.user
-
-
-def _check_can_approve(doc):
-	user = frappe.session.user
-	if frappe.db.get_value("Employee", doc.employee, "user_id") == user:
-		frappe.throw(_("You cannot approve your own advance."), frappe.PermissionError)
-	allowed = {
-		doc.custom_approver,
-		frappe.db.get_value("Project", doc.custom_project, "custom_project_manager"),
-	}
-	if user in allowed or has_any_role(*ADMIN_ROLES):
-		return
-	frappe.throw(_("Only the project manager can approve this advance."), frappe.PermissionError)
 
 
 def _check_can_pay():

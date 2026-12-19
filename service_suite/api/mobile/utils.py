@@ -120,6 +120,15 @@ def copy_project_dimensions(doc, project: str | None):
 			doc.set(target, values.get(source))
 
 
+def check_not_changed(doc, modified: str | None) -> None:
+	"""Refuse a decision on a version the user has not seen. The desk sends the one on screen; the app sends none."""
+	if modified and get_datetime(modified) != get_datetime(doc.modified):
+		frappe.throw(
+			_("{0} changed after you opened it. Reload it and check again.").format(doc.name),
+			frappe.TimestampMismatchError,
+		)
+
+
 def has_any_role(*roles: str) -> bool:
 	return bool(set(roles) & set(frappe.get_roles()))
 
