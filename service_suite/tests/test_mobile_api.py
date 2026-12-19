@@ -282,6 +282,11 @@ class TestExpenseClaim(MobileTestCase):
 		self.assertEqual(frappe.db.get_value("File", {"file_url": receipt}, "attached_to_name"), claim.name)
 		self.assertTrue(expense.create_claim(self.project, [], client_request_id="claim-1")["duplicate"])
 
+		# the claims list names the advance, so the app can tell it from a direct claim
+		direct = expense.create_claim(self.project, [{"expense_type": expense_type, "amount": 50}])
+		listed = {c.name: c.employee_advance for c in expense.my_claims()}
+		self.assertEqual((listed[claim.name], listed[direct["name"]]), (adv, None))
+
 		# the engineer cannot sanction; the project's manager can (OP-11)
 		self.assertEqual(claim.expense_approver, MANAGER)
 		self.assertRaises(frappe.PermissionError, expense.sanction_claim, claim.name, "approve")
@@ -409,6 +414,25 @@ class TestVehicleTrip(MobileTestCase):
 		done = vehicle.end_trip(start["name"], 1350, upload(name="odo3.txt"))
 		self.assertEqual((done["status"], done["distance_km"], done["amount"]), ("Completed", 150, 1800))
 		self.assertIn(start["name"], [t.name for t in vehicle.my_trips()])
+
+	def test_vehicle_owner_typed_by_hand(self):
+		supplier = any_record("Supplier")
+		frappe.set_user(ENGINEER)
+
+		def start(owner):
+			trip = vehicle.start_trip(self.project, "TS09", 10, upload(name="odo.txt"), vehicle_owner=owner)
+			return frappe.get_doc("Vehicle Trip", trip["name"])
+
+		self.assertEqual(start(supplier).vehicle_owner, supplier)
+
+		# the app's own hint suggests "Company / Own / Hired", which is no supplier
+		trip = start("Company")
+		self.assertFalse(trip.vehicle_owner)
+		self.assertIn("Company", trip.remarks)
+		vehicle.end_trip(trip.name, 20, upload(name="odo.txt"), remarks="Toll paid")
+		remarks = frappe.db.get_value("Vehicle Trip", trip.name, "remarks")
+		self.assertIn("Company", remarks)
+		self.assertIn("Toll paid", remarks)
 
 	def test_start_needs_photo(self):
 		frappe.set_user(ENGINEER)

@@ -124,7 +124,7 @@ def my_claims(since: str | None = None, start=0, limit=20):
 	employee = current_employee()
 	start, limit = page(start, limit)
 	filters = since_filter([["employee", "=", employee.name]], since)
-	return frappe.get_list(
+	rows = frappe.get_list(
 		DOCTYPE,
 		filters=filters,
 		fields=CLAIM_FIELDS,
@@ -132,6 +132,7 @@ def my_claims(since: str | None = None, start=0, limit=20):
 		limit_start=start,
 		limit_page_length=limit,
 	)
+	return _add_advances(rows)
 
 
 @frappe.whitelist()
@@ -181,6 +182,26 @@ def sanction_claim(name: str, action: str, remark: str | None = None):
 	if remark:
 		doc.add_comment("Comment", remark)
 	return {f: doc.get(f) for f in CLAIM_FIELDS}
+
+
+def _add_advances(rows: list) -> list:
+	"""Name the advance each claim draws on; the app shows the others as direct claims."""
+	used = {}
+	if rows:
+		for row in frappe.get_all(
+			"Expense Claim Advance",
+			filters={
+				"parenttype": DOCTYPE,
+				"parent": ["in", [r.name for r in rows]],
+				"allocated_amount": [">", 0],
+			},
+			fields=["parent", "employee_advance"],
+			order_by="idx",
+		):
+			used.setdefault(row.parent, []).append(row.employee_advance)
+	for row in rows:
+		row["employee_advance"] = ", ".join(used.get(row.name, [])) or None
+	return rows
 
 
 def _allocate_advance(doc, advance: str, employee: str):

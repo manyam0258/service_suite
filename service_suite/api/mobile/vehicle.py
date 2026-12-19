@@ -52,6 +52,7 @@ def start_trip(
 		frappe.throw(_("A photo of the start odometer is required."))
 
 	employee = current_employee(required=False)
+	owner, owner_note = _vehicle_owner(vehicle_owner)
 	doc = frappe.get_doc(
 		{
 			"doctype": "Vehicle Trip",
@@ -61,7 +62,8 @@ def start_trip(
 			"trip_date": today(),
 			"vehicle_no": (vehicle_no or "").strip().upper(),
 			"vehicle_type": vehicle_type,
-			"vehicle_owner": vehicle_owner,
+			"vehicle_owner": owner,
+			"remarks": owner_note,
 			"driver_name": driver_name,
 			"start_odometer": flt(start_odometer),
 			"start_time": now_datetime(),
@@ -99,7 +101,7 @@ def end_trip(
 	if rate_per_km not in (None, ""):
 		doc.rate_per_km = flt(rate_per_km)
 	if remarks:
-		doc.remarks = remarks
+		doc.remarks = f"{doc.remarks}\n{remarks}" if doc.remarks else remarks
 	doc.save()
 	return {f: doc.get(f) for f in TRIP_FIELDS}
 
@@ -119,3 +121,18 @@ def my_trips(status: str | None = None, since: str | None = None, start=0, limit
 		limit_start=start,
 		limit_page_length=limit,
 	)
+
+
+def _vehicle_owner(text: str | None) -> tuple[str | None, str | None]:
+	"""The supplier who owns the vehicle, or a note when the text names no supplier.
+
+	The app takes the owner as free text ("Company", "Own", "Hired"), while the
+	trip links to a Supplier. An optional field must not lose the whole trip.
+	"""
+	text = (text or "").strip()
+	if not text:
+		return None, None
+	supplier = frappe.db.get_value("Supplier", text) or frappe.db.get_value(
+		"Supplier", {"supplier_name": text}
+	)
+	return (supplier, None) if supplier else (None, _("Vehicle owner: {0}").format(text))
