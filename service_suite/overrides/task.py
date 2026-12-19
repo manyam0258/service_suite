@@ -12,6 +12,11 @@ def update_qty_on_task_change(doc, method=None):
 	Task.on_update -> Project.update_project(), which uses the "Service Qty"
 	method from ServiceSuiteProject. No second writer (assessment defect D1).
 	"""
+	# This site's Task status list starts with a blank option, so a task created
+	# without a status would be saved blank and drop out of every "Open" list.
+	if not doc.status:
+		doc.status = "Open"
+
 	row = _source_row(doc)
 	if row and row.linked_task and row.linked_task != doc.name and frappe.db.exists("Task", row.linked_task):
 		# A duplicate task for a row another task already tracks: don't let it

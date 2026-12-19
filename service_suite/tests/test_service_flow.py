@@ -132,6 +132,17 @@ class TestProjectTaskSync(FrappeTestCase):
 		# and a new task can be created for it
 		self.assertTrue(create_task_from_row(project.name, row.name))
 
+	def test_new_tasks_start_open(self):
+		project = self.make_project(qtys=(10,))
+		row = project.custom_service_items[0]
+		# Like the live site, where the status list starts with a blank option.
+		blank = frappe.get_doc({"doctype": "Task", "subject": "_Test no status", "status": ""}).insert()
+		self.assertEqual(blank.status, "Open")
+
+		task_name = create_task_from_row(project.name, row.name)
+		self.assertEqual(frappe.db.get_value("Task", task_name, "status"), "Open")
+		self.assertEqual(frappe.db.get_value("Project Service Item", row.name, "task_status"), "Open")
+
 	def test_create_task_requires_project_write(self):
 		project = self.make_project()
 		user = "guest-ish-service-suite@example.com"
