@@ -18,8 +18,6 @@
    "fieldname": "item_name",
    "label": "Item Name",
    "fieldtype": "Data",
-   "in_list_view": 1,
-   "columns": 2,
    "fetch_from": "item_code.item_name",
    "read_only": 1
   },
@@ -112,5 +110,5 @@
  "sort_field": "modified",
  "sort_order": "DESC",
  "states": [],
- "modified": "2026-12-09 12:00:00.000000"
+ "modified": "2026-12-20 12:00:00.000000"
 }

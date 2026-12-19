@@ -14,9 +14,19 @@ import frappe
 from frappe import _
 from frappe.permissions import add_permission, update_permission_property
 
+from service_suite.api.mobile.utils import has_any_role
+
 ROLE = "Project Lead"
 # Roles that already see every project and task.
 SEES_ALL_PROJECTS = ("Projects User", "Projects Manager", "System Manager")
+
+# Who may do what on a project, in the app and on the desk. Besides these roles, a
+# project's own manager plans it and sees its money.
+PLANNER_ROLES = ("Projects Manager", "System Manager")
+MONEY_ROLES = ("Projects Manager", "Accounts User", "Accounts Manager", "Sales Manager", "System Manager")
+BILLING_ROLES = ("Accounts User", "Accounts Manager", "System Manager")
+# Who hands a Sales Order over to projects (creates its Project).
+HANDOVER_ROLES = ("Sales User", "Sales Manager", "Projects Manager", "System Manager")
 
 PERMISSIONS = {
 	"Project": ("read", "write", "create", "report", "print", "email"),
@@ -59,6 +69,33 @@ def validate_manager(user: str) -> None:
 		frappe.throw(
 			_("{0} can't manage projects yet: give them the {1} role first.").format(user, ROLE),
 			title=_("Not a Project Lead"),
+		)
+
+
+def can_plan(project) -> bool:
+	return bool(project.has_permission("write")) and (
+		project.get("custom_project_manager") == frappe.session.user or has_any_role(*PLANNER_ROLES)
+	)
+
+
+def check_planner(project) -> None:
+	if not can_plan(project):
+		frappe.throw(_("Only the project manager can plan this project."), frappe.PermissionError)
+
+
+def can_see_money(project) -> bool:
+	return project.get("custom_project_manager") == frappe.session.user or has_any_role(*MONEY_ROLES)
+
+
+def check_biller() -> None:
+	if not has_any_role(*BILLING_ROLES):
+		frappe.throw(_("Only accounts staff can record Tally billing."), frappe.PermissionError)
+
+
+def check_handover() -> None:
+	if not has_any_role(*HANDOVER_ROLES):
+		frappe.throw(
+			_("Only sales staff and project managers create projects from orders."), frappe.PermissionError
 		)
 
 

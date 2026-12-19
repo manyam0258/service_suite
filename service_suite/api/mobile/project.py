@@ -16,14 +16,17 @@ from frappe.utils import add_days, flt, get_fullname, getdate, now_datetime, tod
 from service_suite.api.mobile import purchase
 from service_suite.api.mobile.utils import has_any_role, page, parse_json
 from service_suite.overrides.project import create_task_from_row
+from service_suite.overrides.project_class import TALLY_FIELDS, tally_billing
 from service_suite.profitability import cost_categories, project_money
+from service_suite.project_manager import (
+	BILLING_ROLES,
+	can_plan,
+	can_see_money,
+	check_biller,
+	check_handover,
+	check_planner,
+)
 
-MONEY_ROLES = ("Projects Manager", "Accounts User", "Accounts Manager", "Sales Manager", "System Manager")
-PLANNER_ROLES = ("Projects Manager", "System Manager")
-BILLING_ROLES = ("Accounts User", "Accounts Manager", "System Manager")
-# Who hands a Sales Order over to projects (creates its Project) in the app.
-HANDOVER_ROLES = ("Sales User", "Sales Manager", "Projects Manager", "System Manager")
-TALLY_STATUSES = ("Not Billed", "Partly Billed", "Fully Billed")
 RISKY = ("loss", "over_budget", "at_risk")
 DOCUMENT_LIMIT = 20
 TEAM_DAYS = 30
@@ -198,7 +201,7 @@ def project_360(name: str) -> dict:
 		"checklist": _checklist(project, live_tasks, documents, money),
 		"permissions": {
 			"can_edit": bool(project.has_permission("write")),
-			"can_plan": _is_planner(project),
+			"can_plan": can_plan(project),
 			"can_mark_billed": has_any_role(*BILLING_ROLES),
 			"can_see_money": show_money,
 			"can_capture_bill": project.status == "Open" and purchase.can_capture(project),
@@ -211,21 +214,15 @@ def project_360(name: str) -> dict:
 def set_budget(project: str, lines) -> dict:
 	"""Replace the project's cost budget. lines: [{cost_category, budget_amount, remarks?}]."""
 	doc = frappe.get_doc("Project", project)
-	_check_planner(doc)
+	check_planner(doc)
 
 	categories = cost_categories()
-	seen = set()
 	rows = []
 	for line in parse_json(lines, []) or []:
 		category = (line or {}).get("cost_category")
 		amount = flt((line or {}).get("budget_amount"))
 		if category not in categories:
 			frappe.throw(_("Unknown cost category {0}").format(category))
-		if category in seen:
-			frappe.throw(_("Cost category {0} is listed twice").format(category))
-		if amount < 0:
-			frappe.throw(_("Budget for {0} cannot be negative").format(category))
-		seen.add(category)
 		if amount:
 			rows.append({"cost_category": category, "budget_amount": amount, "remarks": line.get("remarks")})
 
@@ -238,7 +235,7 @@ def set_budget(project: str, lines) -> dict:
 def create_task(project: str, row: str, assign_to: str | None = None) -> dict:
 	"""Create the Task for one service item of the project (or return the one already linked)."""
 	doc = frappe.get_doc("Project", project)
-	_check_planner(doc)
+	check_planner(doc)
 	service_item = next((r for r in doc.get("custom_service_items") or [] if r.name == row), None)
 	if not service_item:
 		frappe.throw(_("Service item {0} is not on project {1}").format(row, project))
@@ -264,7 +261,7 @@ def create_task(project: str, row: str, assign_to: str | None = None) -> dict:
 @frappe.whitelist()
 def sales_orders_to_plan(search: str | None = None, start=0, limit=20) -> list[dict]:
 	"""Submitted Sales Orders that have no Project yet, newest first."""
-	_check_handover()
+	check_handover()
 	start, limit = page(start, limit)
 	planned = set(frappe.get_all("Project", filters={"sales_order": ("is", "set")}, pluck="sales_order"))
 	filters = [
@@ -313,7 +310,7 @@ def create_from_so(
 	staff have no Project create permission, so for them the insert skips it.
 	One project per order: a repeat returns the existing one.
 	"""
-	_check_handover()
+	check_handover()
 	so = frappe.get_doc("Sales Order", sales_order)
 	so.check_permission("read")
 	if so.docstatus != 1:
@@ -336,8 +333,6 @@ def create_from_so(
 		frappe.throw(_("The planned end date is before the start date."))
 
 	project = _project_from_sales_order(sales_order, ignore_permissions=not can_create)
-	# Project.customer is no_copy in ERPNext, so the mapping leaves it empty.
-	project.customer = so.customer
 	project.custom_project_manager = project_manager
 	if expected_start_date:
 		project.expected_start_date = getdate(expected_start_date)
@@ -390,44 +385,23 @@ def mark_billed_in_tally(
 	billed_on: str | None = None,
 ) -> dict:
 	"""Record what accounts billed for the project in Tally (until invoicing moves to ERPNext)."""
-	if not has_any_role(*BILLING_ROLES):
-		frappe.throw(_("Only accounts staff can record Tally billing."), frappe.PermissionError)
+	check_biller()
 	if not frappe.db.exists("Project", project):
 		frappe.throw(_("Project {0} not found").format(project), frappe.DoesNotExistError)
-	if status not in TALLY_STATUSES:
-		frappe.throw(_("Unknown billing status {0}").format(status))
 
+	values = tally_billing(status, amount, invoice_ref, billed_on)
 	if status == "Not Billed":
-		values = {
-			"custom_tally_billing_status": status,
-			"custom_tally_billed_amount": 0,
-			"custom_tally_invoice_ref": None,
-			"custom_tally_billed_on": None,
-		}
 		note = _("Tally billing cleared: Not Billed")
 	else:
-		amount = flt(amount)
-		if amount <= 0:
-			frappe.throw(_("Enter the amount billed in Tally."))
-		if not (invoice_ref or "").strip():
-			frappe.throw(_("Enter the Tally invoice reference."))
-		billed_on = getdate(billed_on or today())
-		if billed_on > getdate(today()):
-			frappe.throw(_("The billing date cannot be in the future."))
-		values = {
-			"custom_tally_billing_status": status,
-			"custom_tally_billed_amount": amount,
-			"custom_tally_invoice_ref": invoice_ref.strip(),
-			"custom_tally_billed_on": billed_on,
-		}
+		_status, amount, invoice_ref, billed_on = values
 		note = _("Tally billing: {0}, {1}, invoice {2} dated {3}").format(
 			status,
 			frappe.format_value(amount, {"fieldtype": "Currency"}),
-			values["custom_tally_invoice_ref"],
+			invoice_ref,
 			frappe.format_value(billed_on, {"fieldtype": "Date"}),
 		)
 
-	frappe.db.set_value("Project", project, values)
+	frappe.db.set_value("Project", project, dict(zip(TALLY_FIELDS, values, strict=True)))
 	frappe.get_doc("Project", project).add_comment("Info", note)
 	return project_money([project])[project]["billed"]
 
@@ -465,28 +439,6 @@ def pm_home() -> dict:
 		"at_risk_count": len(at_risk),
 		"team_on_site": _on_site_today(names),
 	}
-
-
-def can_see_money(project) -> bool:
-	return project.get("custom_project_manager") == frappe.session.user or has_any_role(*MONEY_ROLES)
-
-
-def _check_handover() -> None:
-	if not has_any_role(*HANDOVER_ROLES):
-		frappe.throw(
-			_("Only sales staff and project managers create projects from orders."), frappe.PermissionError
-		)
-
-
-def _is_planner(project) -> bool:
-	return bool(project.has_permission("write")) and (
-		project.get("custom_project_manager") == frappe.session.user or has_any_role(*PLANNER_ROLES)
-	)
-
-
-def _check_planner(project) -> None:
-	if not _is_planner(project):
-		frappe.throw(_("Only the project manager can plan this project."), frappe.PermissionError)
 
 
 def _fullname(user: str | None) -> str | None:

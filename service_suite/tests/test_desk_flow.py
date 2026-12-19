@@ -11,11 +11,13 @@ from frappe.permissions import add_user_permission
 from frappe.utils import add_days, flt, getdate, today
 
 from service_suite.api import desk
-from service_suite.api.mobile import advance, checkin, expense, vehicle
+from service_suite.api.mobile import advance, checkin, expense, project, tasks, vehicle
 from service_suite.api.mobile.utils import receipt_required_above
 from service_suite.overrides import dimensions
 from service_suite.overrides.employee_advance import APPROVED, PENDING, REJECTED
 from service_suite.overrides.expense_claim import get_expense_claim
+from service_suite.overrides.project import create_task_from_row
+from service_suite.overrides.project_class import SERVICE_QTY, TALLY_FIELDS
 from service_suite.tests.test_mobile_api import (
 	ACCOUNTS,
 	ENGINEER,
@@ -27,8 +29,10 @@ from service_suite.tests.test_mobile_api import (
 	make_user,
 	upload,
 )
+from service_suite.tests.test_mobile_project import order_without_project
 
 SECOND_MANAGER = "ss-test-manager-2@example.com"
+BILLER = "ss-test-biller@example.com"
 
 
 class DeskTestCase(MobileTestCase):
@@ -637,3 +641,119 @@ class TestDeskAccess(DeskTestCase):
 		add_user_permission("Employee", self.engineer, ACCOUNTS)
 		frappe.set_user(ACCOUNTS)
 		self.assertTrue(listed())
+
+
+class TestDeskProject(DeskTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		# Most accounts staff on the desk can also edit projects.
+		make_user(BILLER, ["Accounts User", "Projects User"])
+		cls.item = any_record("Item", {"disabled": 0})
+
+	def edit(self, name, user, **values):
+		"""Change the project on its form and save it."""
+		frappe.set_user(user)
+		doc = frappe.get_doc("Project", name)
+		doc.update(values)
+		return doc.save()
+
+	def test_only_its_manager_plans_a_project(self):
+		name = self.make_project()
+		plans = (
+			{"status": "On hold"},
+			{"expected_end_date": add_days(today(), 30)},
+			{"custom_liason_amount": 5000},
+			{"custom_service_items": [{"item_code": self.item, "qty": 3}]},
+			{"custom_budget_items": [{"cost_category": "Travel", "budget_amount": 700}]},
+			{"custom_project_manager": SECOND_MANAGER},
+		)
+		for values in plans:
+			with self.subTest(values=values):
+				self.assertRaises(frappe.PermissionError, self.edit, name, ENGINEER, **values)
+				self.edit(name, MANAGER, **values)
+				# what is planned already doesn't keep others from saving the rest
+				self.edit(name, ENGINEER, notes=f"Gate pass {frappe.generate_hash()}")
+
+		row = frappe.get_doc("Project", name).custom_service_items[0].name
+		self.assertRaises(frappe.PermissionError, create_task_from_row, name, row)
+		# no longer the manager
+		self.assertRaises(frappe.PermissionError, self.edit, name, MANAGER, status="Open")
+
+	def test_budget_lines_are_checked(self):
+		name = self.make_project()
+		for lines in ([("Travel", 1), ("Travel", 2)], [("Travel", -1)]):
+			rows = [{"cost_category": category, "budget_amount": amount} for category, amount in lines]
+			self.assertRaises(frappe.ValidationError, self.edit, name, MANAGER, custom_budget_items=rows)
+
+	def test_accounts_record_tally_billing(self):
+		name = self.make_project()
+		billed = {"custom_tally_billing_status": "Fully Billed", "custom_tally_billed_amount": 900}
+		self.assertRaises(frappe.PermissionError, self.edit, name, MANAGER, **billed)
+		self.assertRaisesRegex(frappe.ValidationError, "invoice reference", self.edit, name, BILLER, **billed)
+		doc = self.edit(name, BILLER, custom_tally_invoice_ref=" T-9 ", **billed)
+		self.assertEqual(
+			(doc.custom_tally_invoice_ref, getdate(doc.custom_tally_billed_on)), ("T-9", getdate())
+		)
+		self.edit(name, MANAGER, notes="Billed")
+		doc = self.edit(name, BILLER, custom_tally_billing_status="Not Billed")
+		self.assertEqual([doc.get(field) for field in TALLY_FIELDS], ["Not Billed", 0, None, None])
+
+	def test_the_form_knows_what_each_user_may_do(self):
+		name = self.make_project()
+
+		def state(user):
+			return self.opened("Project", name, user).get_onload()
+
+		engineer, manager, biller = state(ENGINEER), state(MANAGER), state(BILLER)
+		for field in ("custom_project_manager", "custom_budget_items", "custom_tally_billing_status"):
+			self.assertIn(field, engineer.locked)
+		self.assertEqual(manager.locked, list(TALLY_FIELDS))
+		self.assertIn("status", biller.locked)
+		self.assertFalse(set(TALLY_FIELDS) & set(biller.locked))
+
+		self.assertIn("estimated_costing", engineer.hidden)
+		self.assertFalse(manager.hidden or biller.hidden)
+		self.assertEqual(
+			(engineer.can_capture_bill, manager.can_capture_bill, biller.can_capture_bill),
+			(False, True, True),
+		)
+
+	def test_an_order_becomes_one_project(self):
+		so = order_without_project()
+		frappe.set_user(ENGINEER)
+		self.assertRaises(frappe.PermissionError, self.make_project, sales_order=so)
+		frappe.set_user("Administrator")
+		first = self.make_project(sales_order=so)
+		self.assertEqual(
+			frappe.db.get_value("Project", first, "customer"),
+			frappe.db.get_value("Sales Order", so, "customer"),
+		)
+		self.assertRaisesRegex(frappe.ValidationError, first, self.make_project, sales_order=so)
+
+	def test_a_form_opened_earlier_does_not_undo_task_progress(self):
+		name = self.make_project(
+			percent_complete_method=SERVICE_QTY, custom_service_items=[{"item_code": self.item, "qty": 10}]
+		)
+		frappe.set_user(MANAGER)
+		opened_earlier = frappe.get_doc("Project", name)
+		task = project.create_task(name, opened_earlier.custom_service_items[0].name, ENGINEER)["task"]
+		frappe.set_user(ENGINEER)
+		tasks.update_progress(task, completed_qty=4, status="Working")
+
+		frappe.set_user(MANAGER)
+		opened_earlier.expected_end_date = add_days(today(), 30)
+		opened_earlier.save()
+		saved = frappe.get_doc("Project", name)
+		row = saved.custom_service_items[0]
+		self.assertEqual(
+			(row.linked_task, row.task_status, row.completed_qty, row.pending_qty, saved.percent_complete),
+			(task, "Working", 4, 6, 40),
+		)
+
+	def test_bill_dialog_finds_purchase_items(self):
+		item = any_record("Item", {"disabled": 0, "is_purchase_item": 1})
+		frappe.set_user(MANAGER)
+		self.assertIn(item, [row["value"] for row in desk.purchase_item_options(item)])
+		frappe.set_user(ENGINEER)
+		self.assertRaises(frappe.PermissionError, desk.purchase_item_options, item)

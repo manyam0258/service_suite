@@ -21,6 +21,22 @@ from service_suite.tests.test_mobile_api import (
 SALES = "ss-test-sales@example.com"
 
 
+def order_without_project() -> str:
+	"""A submitted Sales Order that can still be handed over to projects."""
+	rows = frappe.db.sql(
+		"""
+		select so.name from `tabSales Order` so
+		where so.docstatus = 1 and ifnull(so.project, '') = ''
+			and so.status not in ('Closed', 'Completed', 'On Hold')
+			and not exists (select 1 from `tabProject` p where p.sales_order = so.name)
+		limit 1
+		"""
+	)
+	if not rows:
+		raise unittest.SkipTest("No submitted Sales Order without a project")
+	return rows[0][0]
+
+
 class ProjectTestCase(MobileTestCase):
 	def new_project(self, **values):
 		frappe.set_user("Administrator")
@@ -117,7 +133,7 @@ class TestMoneyModel(ProjectTestCase):
 		self.assertEqual(project_money([name])[name]["actual_cost"], 0)
 
 	def test_ordered_value_comes_from_the_sales_order(self):
-		so = any_record("Sales Order", {"docstatus": 1})
+		so = order_without_project()
 		name = self.new_project(sales_order=so)
 		self.assertEqual(
 			project_money([name])[name]["ordered"],
@@ -261,18 +277,7 @@ class TestPMHome(ProjectTestCase):
 
 class TestProjectFromSalesOrder(ProjectTestCase):
 	def test_sales_hand_over_an_order_once(self):
-		rows = frappe.db.sql(
-			"""
-			select so.name from `tabSales Order` so
-			where so.docstatus = 1 and ifnull(so.project, '') = ''
-				and so.status not in ('Closed', 'Completed', 'On Hold')
-				and not exists (select 1 from `tabProject` p where p.sales_order = so.name)
-			limit 1
-			"""
-		)
-		if not rows:
-			raise unittest.SkipTest("No submitted Sales Order without a project")
-		so = rows[0][0]
+		so = order_without_project()
 		make_user(SALES, ["Sales User"])
 
 		frappe.set_user(ENGINEER)

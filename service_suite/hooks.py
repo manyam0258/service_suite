@@ -147,6 +147,7 @@ doctype_js = {
     "Vehicle Trip": "public/js/desk_flow.js",
     "Employee Checkin": ["public/js/desk_flow.js", "public/js/employee_checkin.js"],
     "Task": "public/js/task.js",
+    "Sales Order": "public/js/sales_order.js",
 }
 
 after_install = [

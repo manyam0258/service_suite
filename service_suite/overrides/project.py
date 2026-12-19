@@ -3,9 +3,12 @@ from frappe import _
 from frappe.utils import flt
 
 from service_suite.overrides.project_class import SERVICE_QTY
+from service_suite.project_manager import check_planner
 
 # Sales Order field -> Project field
-SO_TO_PROJECT_DIMENSIONS = {
+SO_TO_PROJECT = {
+	# no_copy in ERPNext, so its own mapping leaves it empty.
+	"customer": "customer",
 	"liason_type": "custom_liason_type",
 	"sub_division": "custom_sub_division",
 	"cost_center": "cost_center",
@@ -15,7 +18,7 @@ SO_TO_PROJECT_DIMENSIONS = {
 
 
 def copy_from_sales_order(doc, method=None):
-	"""Project before_insert: copy dimensions and service items from the linked Sales Order.
+	"""Project before_insert: copy customer, dimensions and service items from the linked Sales Order.
 
 	Fills only empty values. Service items are built only when the Project has
 	none, so rows supplied by the caller are kept (assessment defect D3).
@@ -28,7 +31,7 @@ def copy_from_sales_order(doc, method=None):
 		frappe.log_error(f"Sales Order {doc.sales_order} not found during Project creation", "Service Suite")
 		return
 
-	for so_field, project_field in SO_TO_PROJECT_DIMENSIONS.items():
+	for so_field, project_field in SO_TO_PROJECT.items():
 		value = so.get(so_field)
 		if value and not doc.get(project_field):
 			doc.set(project_field, value)
@@ -65,13 +68,15 @@ def service_row(so_item) -> dict:
 	}
 
 
-@frappe.whitelist(methods=["POST"])
 def create_task_from_row(project: str, row_name: str, assign_to: str | None = None) -> str:
-	"""Create a Task from a Project Service Item row and link the two."""
+	"""Create a Task from a Project Service Item row and link the two.
+
+	The app and the desk both call it through api.mobile.project.create_task.
+	"""
 	project_doc = frappe.get_doc("Project", project)
-	# frappe.get_doc doesn't check permissions; the caller must be able to edit
-	# this project (assessment defect D2).
-	project_doc.check_permission("write")
+	# frappe.get_doc doesn't check permissions; the caller must be the one who
+	# plans this project (assessment defect D2, OP-19).
+	check_planner(project_doc)
 
 	row = next((r for r in project_doc.custom_service_items if r.name == row_name), None)
 	if not row:
