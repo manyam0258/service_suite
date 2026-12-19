@@ -119,6 +119,9 @@ def _log(
 			"custom_client_request_id": client_request_id,
 		}
 	)
+	# HRMS lets only HR set the time of a log; for everyone else it would fall back
+	# to now. _log_time has checked this one, so keep it (DV-26).
+	doc.flags.ignore_permlevel_for_fields = ["time"]
 	doc.insert()
 
 	if photo:

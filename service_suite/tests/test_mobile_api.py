@@ -341,6 +341,13 @@ class TestCheckin(MobileTestCase):
 		self.assertEqual(frappe.db.get_value("Employee Checkin", out["name"], "log_type"), "OUT")
 		self.assertEqual(len(checkin.my_checkins()), 2)
 
+	def test_late_check_in_keeps_the_time_it_happened(self):
+		# sent once back in coverage; HRMS lets only HR set the time of a log (DV-26)
+		frappe.set_user(ENGINEER)
+		happened = add_to_date(now_datetime(), hours=-5).replace(microsecond=0)
+		late = checkin.check_in(17.385, 78.4867, timestamp=str(happened), client_request_id="ci-late")
+		self.assertEqual(frappe.db.get_value("Employee Checkin", late["name"], "time"), happened)
+
 	def test_rejects_bad_input(self):
 		frappe.set_user(ENGINEER)
 		self.assertRaises(frappe.ValidationError, checkin.check_in, None, None)
