@@ -92,6 +92,9 @@ doc_events = {
     "Project": {
         "before_insert": "service_suite.overrides.project.copy_from_sales_order",
     },
+    "Employee Checkin": {
+        "validate": "service_suite.overrides.employee_checkin.match_task_and_project",
+    },
     "Task": {
         "before_save": "service_suite.overrides.task.update_qty_on_task_change",
         "on_trash": "service_suite.overrides.task.unlink_from_service_row",
@@ -115,23 +118,40 @@ for _doctype in (
     "Purchase Receipt",
     "Purchase Invoice",
     "Stock Entry",
-    "Expense Claim",
 ):
     doc_events.setdefault(_doctype, {})["validate"] = DIMENSIONS_HOOK
 
-# The project's manager sanctions its expense claims (OP-11).
-doc_events["Expense Claim"]["validate"] = [
-    DIMENSIONS_HOOK,
-    "service_suite.overrides.expense_claim.set_project_approver",
-]
+# The project's manager sanctions its expense claims (OP-11), with the app's checks on the desk too (OP-18).
+doc_events["Expense Claim"] = {
+    "onload": "service_suite.overrides.expense_claim.set_form_state",
+    "before_validate": "service_suite.overrides.expense_claim.release_advances",
+    "validate": [
+        "service_suite.overrides.expense_claim.take_advances_project",
+        DIMENSIONS_HOOK,
+        "service_suite.overrides.expense_claim.set_project_approver",
+        "service_suite.overrides.expense_claim.unshare_previous_approver",
+        "service_suite.overrides.expense_claim.check_lines",
+    ],
+    "before_submit": "service_suite.overrides.expense_claim.check_decision",
+}
 
-# DocType JS
+override_whitelisted_methods = {
+    "hrms.hr.doctype.expense_claim.expense_claim.get_expense_claim": "service_suite.overrides.expense_claim.get_expense_claim",
+}
+
+# DocType JS: the same steps as the app; desk_flow.js holds what the forms share.
 doctype_js = {
-    "Project": "public/js/project.js"
+    "Project": "public/js/project.js",
+    "Employee Advance": ["public/js/desk_flow.js", "public/js/employee_advance.js"],
+    "Expense Claim": ["public/js/desk_flow.js", "public/js/expense_claim.js"],
+    "Vehicle Trip": "public/js/desk_flow.js",
+    "Employee Checkin": ["public/js/desk_flow.js", "public/js/employee_checkin.js"],
+    "Task": "public/js/task.js",
 }
 
 after_install = [
     "service_suite.project_manager.ensure_role",
+    "service_suite.overrides.dimensions.ensure_access",
     "service_suite.service_suite.doctype.project_cost_category.project_cost_category.ensure_categories",
 ]
 

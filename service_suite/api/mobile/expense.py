@@ -1,7 +1,8 @@
 """Expense claims against a project (and optionally an advance), with receipt photos.
 
 The engineer creates a draft claim; the project's manager sanctions it
-(approves or rejects) and submits it (OP-11).
+(approves or rejects) and submits it (OP-11). The checks on lines and receipts
+are the document's own (overrides/expense_claim.py), so the desk has them too.
 """
 
 import frappe
@@ -9,17 +10,17 @@ from frappe import _
 from frappe.utils import flt, getdate, today
 
 from service_suite.api.mobile.utils import (
+	check_not_changed,
 	claim_file,
 	current_employee,
 	find_by_request_id,
-	money_approver,
+	own_upload,
 	page,
 	parse_json,
-	receipt_required_above,
 	since_filter,
 )
+from service_suite.overrides.expense_claim import DOCTYPE
 
-DOCTYPE = "Expense Claim"
 CLAIM_FIELDS = [
 	"name",
 	"employee",
@@ -58,7 +59,6 @@ def create_claim(
 	if not frappe.db.exists("Project", project):
 		frappe.throw(_("Project {0} not found").format(project))
 
-	receipt_above = receipt_required_above()
 	# On this site claim lines fetch their cost center from the project.
 	cost_center = frappe.db.get_value("Project", project, "cost_center")
 	if not cost_center:
@@ -72,7 +72,6 @@ def create_claim(
 			"posting_date": today(),
 			"project": project,
 			"cost_center": cost_center,
-			"expense_approver": money_approver(project, employee.name),
 			"approval_status": "Draft",
 			"payable_account": frappe.get_cached_value(
 				"Company", employee.company, "default_expense_claim_payable_account"
@@ -82,18 +81,13 @@ def create_claim(
 		}
 	)
 
-	receipts = []
 	for i, line in enumerate(lines, start=1):
 		amount = flt(line.get("amount"))
 		expense_type = line.get("expense_type")
-		if amount <= 0:
-			frappe.throw(_("Line {0}: amount must be greater than zero.").format(i))
 		if not expense_type or not frappe.db.exists("Expense Claim Type", expense_type):
 			frappe.throw(_("Line {0}: unknown expense type {1}.").format(i, expense_type))
-		if not line.get("receipt") and amount > receipt_above:
-			frappe.throw(
-				_("Line {0}: a receipt photo is required for amounts above {1}.").format(i, receipt_above)
-			)
+		if line.get("receipt"):
+			own_upload(line["receipt"])
 		doc.append(
 			"expenses",
 			{
@@ -104,18 +98,17 @@ def create_claim(
 				"sanctioned_amount": amount,
 				"project": project,
 				"cost_center": cost_center,
+				"custom_receipt": line.get("receipt"),
 			},
 		)
-		receipts.append(line.get("receipt"))
 
 	if advance:
 		_allocate_advance(doc, advance, employee.name)
 
 	doc.insert()
 
-	for row, receipt in zip(doc.expenses, receipts, strict=True):
-		if receipt:
-			row.db_set("custom_receipt", claim_file(receipt, DOCTYPE, doc.name))
+	for row in doc.expenses:
+		claim_file(row.custom_receipt, DOCTYPE, doc.name)
 	return {"name": doc.name, "grand_total": doc.grand_total, "duplicate": False}
 
 
@@ -159,23 +152,29 @@ def claims_to_sanction(start=0, limit=50):
 
 
 @frappe.whitelist(methods=["POST"])
-def sanction_claim(name: str, action: str, remark: str | None = None):
-	"""action: "approve" or "reject". Either way the claim is submitted, as HRMS expects."""
+def sanction_claim(name: str, action: str, remark: str | None = None, modified: str | None = None):
+	"""action: "approve" or "reject". Either way the claim is submitted, as HRMS expects.
+
+	modified: the version the approver is looking at (sent by the desk form); a
+	claim edited since then is refused, as Frappe's own Submit would.
+	"""
 	if action not in SANCTION_ACTIONS:
 		frappe.throw(_("Action must be approve or reject."))
 	doc = frappe.get_doc(DOCTYPE, name)
+	if doc.expense_approver != frappe.session.user:
+		doc.check_permission("submit")
 	if doc.docstatus == 1 and doc.approval_status == SANCTION_ACTIONS[action]:
 		return {f: doc.get(f) for f in CLAIM_FIELDS}  # replay
 	if doc.docstatus != 0:
 		frappe.throw(_("Expense Claim {0} is already {1}.").format(name, doc.status))
-	if doc.expense_approver != frappe.session.user:
-		doc.check_permission("submit")
 	if frappe.db.get_value("Employee", doc.employee, "user_id") == frappe.session.user:
 		frappe.throw(_("You cannot sanction your own claim."), frappe.PermissionError)
+	check_not_changed(doc, modified)
 	if action == "reject" and not (remark or "").strip():
 		frappe.throw(_("Please give a reason for rejecting."))
 
 	doc.approval_status = SANCTION_ACTIONS[action]
+	doc.flags.rejection_reason = remark if action == "reject" else None
 	# HRMS lets only some roles set the approval status; the approver was checked above.
 	doc.flags.ignore_permissions = True
 	doc.submit()

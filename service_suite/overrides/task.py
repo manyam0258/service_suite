@@ -1,6 +1,6 @@
 import frappe
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import flt, today
 
 ROW_DOCTYPE = "Project Service Item"
 
@@ -55,6 +55,8 @@ def update_qty_on_task_change(doc, method=None):
 			),
 			title=_("Completed qty missing"),
 		)
+	if becomes_completed and not doc.completed_on:
+		doc.completed_on = today()
 
 	if row:
 		frappe.db.set_value(

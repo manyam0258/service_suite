@@ -12,6 +12,7 @@ itself (overrides/employee_advance.py), so the desk follows the same rules.
 import frappe
 from frappe import _
 from frappe.desk.form import assign_to
+from frappe.permissions import get_allowed_docs_for_doctype, get_user_permissions
 from frappe.utils import flt, get_fullname, getdate, now_datetime, today
 
 from service_suite.api.mobile.session import get_advance_balance
@@ -177,17 +178,23 @@ def approve_advance(name: str, action: str, remark: str | None = None, modified:
 def advances_to_pay(search: str | None = None, start=0, limit=50):
 	"""Approved (submitted) advances not yet paid, oldest first. For accounts.
 
-	search matches the advance ID, employee name or purpose.
+	search matches the advance ID, employee name or purpose. A user limited to
+	certain employees (User Permissions) sees only theirs, as on the desk: the
+	others they could not pay anyway (OP-20).
 	"""
 	_check_can_pay()
 	start, limit = page(start, limit)
+	filters = {"docstatus": 1, "status": ["in", PAYABLE_STATUSES]}
+	limits = get_user_permissions(frappe.session.user).get("Employee")
+	if limits and (employees := get_allowed_docs_for_doctype(limits, DOCTYPE)):
+		filters["employee"] = ["in", employees]
 	or_filters = None
 	if search and search.strip():
 		like = f"%{search.strip()}%"
 		or_filters = [["name", "like", like], ["employee_name", "like", like], ["purpose", "like", like]]
 	rows = frappe.get_all(
 		DOCTYPE,
-		filters={"docstatus": 1, "status": ["in", PAYABLE_STATUSES]},
+		filters=filters,
 		or_filters=or_filters,
 		fields=ADVANCE_FIELDS,
 		order_by="posting_date asc, name asc",

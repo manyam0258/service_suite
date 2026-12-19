@@ -11,6 +11,7 @@ Only empty header fields are filled: a value someone chose on purpose stays.
 """
 
 import frappe
+from frappe.permissions import add_permission, update_permission_property
 
 DIMENSIONS = ("branch", "division", "sub_division", "liason_type")
 
@@ -33,6 +34,24 @@ CUSTOM_HEADER_FIELDS = {
 		"cost_center": "custom_cost_center",
 	},
 }
+
+
+MASTERS = ("Branch", "Division", "Sub Division", "Liaison Type")
+
+
+def ensure_access():
+	"""Let everyone on the desk pick these names; opening or changing them stays with their own roles.
+
+	The forms fill them in from the project. Anyone who may not pick them met a
+	"no permission" popup there, and the project reports refused to open (DV-22).
+	"""
+	for doctype in MASTERS:
+		rule = {"parent": doctype, "role": "Desk User", "permlevel": 0}
+		if not frappe.db.exists("DocType", doctype) or frappe.db.exists("Custom DocPerm", rule):
+			continue
+		add_permission(doctype, "Desk User", 0, ptype="select")
+		for ptype in ("read", "report", "export", "print", "email", "share"):
+			update_permission_property(doctype, "Desk User", 0, ptype, 0)  # on by default in a new rule
 
 
 def apply(doc, method=None):

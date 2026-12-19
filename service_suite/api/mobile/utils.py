@@ -50,14 +50,12 @@ def find_by_request_id(
 	return frappe.db.get_value(doctype, {fieldname: client_request_id, "owner": frappe.session.user}, "name")
 
 
-def claim_file(file_url: str | None, doctype: str, name: str, fieldname: str | None = None) -> str | None:
-	"""Attach a file the app uploaded earlier (via /api/method/upload_file) to a document.
+def own_upload(file_url: str, doctype: str | None = None, name: str | None = None):
+	"""The File the session user uploaded at this URL (via /api/method/upload_file).
 
-	Only the uploader's own, not-yet-attached files can be claimed, so one
-	user cannot pull another user's private file into a document.
+	Someone else's file is refused, and so is one already attached to another
+	document than this, so nobody can pull another user's private file into theirs.
 	"""
-	if not file_url:
-		return None
 	file_name = frappe.db.get_value(
 		"File",
 		{"file_url": file_url, "owner": frappe.session.user},
@@ -66,13 +64,20 @@ def claim_file(file_url: str | None, doctype: str, name: str, fieldname: str | N
 	)
 	if not file_name:
 		frappe.throw(_("File {0} was not found or was not uploaded by you.").format(file_url))
-
 	file_doc = frappe.get_doc("File", file_name)
-	if file_doc.attached_to_name and (
-		file_doc.attached_to_doctype != doctype or str(file_doc.attached_to_name) != str(name)
+	if file_doc.attached_to_name and (file_doc.attached_to_doctype, str(file_doc.attached_to_name)) != (
+		doctype,
+		str(name),
 	):
 		frappe.throw(_("File {0} is already attached to another document.").format(file_url))
+	return file_doc
 
+
+def claim_file(file_url: str | None, doctype: str, name: str, fieldname: str | None = None) -> str | None:
+	"""Attach a file the app uploaded earlier to a document."""
+	if not file_url:
+		return None
+	file_doc = own_upload(file_url, doctype, name)
 	file_doc.attached_to_doctype = doctype
 	file_doc.attached_to_name = name
 	if fieldname:

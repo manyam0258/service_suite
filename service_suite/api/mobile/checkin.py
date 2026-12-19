@@ -99,11 +99,6 @@ def _log(
 	if latitude in (None, "") or longitude in (None, ""):
 		frappe.throw(_("Location is required to check in or out."))
 
-	if task and not project:
-		project = frappe.db.get_value("Task", task, "project")
-	if task and project and frappe.db.get_value("Task", task, "project") != project:
-		frappe.throw(_("Task {0} does not belong to project {1}").format(task, project))
-
 	doc = frappe.new_doc("Employee Checkin")
 	doc.update(
 		{

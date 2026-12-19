@@ -103,8 +103,6 @@ def update_progress(task: str, completed_qty=None, status: str | None = None, no
 		if status not in APP_STATUSES:
 			frappe.throw(_("Invalid status {0}").format(status))
 		doc.status = status
-		if status == "Completed" and not doc.completed_on:
-			doc.completed_on = today()
 	doc.save()
 
 	if note:

@@ -8,6 +8,7 @@ from service_suite.api.mobile.utils import (
 	claim_file,
 	current_employee,
 	find_by_request_id,
+	own_upload,
 	page,
 	since_filter,
 )
@@ -48,8 +49,8 @@ def start_trip(
 	existing = find_by_request_id("Vehicle Trip", client_request_id, "client_request_id")
 	if existing:
 		return {"name": existing, "duplicate": True}
-	if not start_odometer_photo:
-		frappe.throw(_("A photo of the start odometer is required."))
+	if start_odometer_photo:
+		own_upload(start_odometer_photo)
 
 	employee = current_employee(required=False)
 	owner, owner_note = _vehicle_owner(vehicle_owner)
@@ -60,21 +61,19 @@ def start_trip(
 			"task": task,
 			"employee": employee.name if employee else None,
 			"trip_date": today(),
-			"vehicle_no": (vehicle_no or "").strip().upper(),
+			"vehicle_no": vehicle_no,
 			"vehicle_type": vehicle_type,
 			"vehicle_owner": owner,
 			"remarks": owner_note,
 			"driver_name": driver_name,
 			"start_odometer": flt(start_odometer),
+			"start_odometer_photo": start_odometer_photo,
 			"start_time": now_datetime(),
 			"rate_per_km": flt(rate_per_km),
 			"client_request_id": client_request_id,
 		}
 	).insert()
-	doc.db_set(
-		"start_odometer_photo",
-		claim_file(start_odometer_photo, doc.doctype, doc.name, "start_odometer_photo"),
-	)
+	claim_file(start_odometer_photo, doc.doctype, doc.name, "start_odometer_photo")
 	return {"name": doc.name, "duplicate": False}
 
 
@@ -92,8 +91,6 @@ def end_trip(
 		return {f: doc.get(f) for f in TRIP_FIELDS}  # replay of the same request
 	if doc.status != "Started":
 		frappe.throw(_("Trip {0} is already {1}.").format(doc.name, doc.status))
-	if not end_odometer_photo:
-		frappe.throw(_("A photo of the end odometer is required."))
 
 	doc.end_odometer = flt(end_odometer)
 	doc.end_time = now_datetime()
@@ -108,14 +105,20 @@ def end_trip(
 
 @frappe.whitelist()
 def my_trips(status: str | None = None, since: str | None = None, start=0, limit=20):
+	"""Trips the user entered, and those the office entered for them on the desk."""
 	start, limit = page(start, limit)
-	filters = [["owner", "=", frappe.session.user]]
+	employee = current_employee(required=False)
+	mine = [["owner", "=", frappe.session.user]]
+	if employee:
+		mine.append(["employee", "=", employee.name])
+	filters = []
 	if status:
 		filters.append(["status", "=", status])
 	since_filter(filters, since)
 	return frappe.get_list(
 		"Vehicle Trip",
 		filters=filters,
+		or_filters=mine,
 		fields=TRIP_FIELDS,
 		order_by="modified desc",
 		limit_start=start,
