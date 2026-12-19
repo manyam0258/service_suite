@@ -1,0 +1,105 @@
+{
+ "charts": [],
+ "content": "[{\"id\":\"head0\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Projects and Accounts</b></span>\",\"col\":12}},{\"id\":\"s00\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"My Projects\",\"col\":3}},{\"id\":\"s01\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Orders to Plan\",\"col\":3}},{\"id\":\"s02\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Bills to Check\",\"col\":3}},{\"id\":\"space1\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"head1\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Reports</b></span>\",\"col\":12}},{\"id\":\"s10\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Advances Awaiting Payment\",\"col\":3}},{\"id\":\"s11\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Advances Awaiting Expenses\",\"col\":3}},{\"id\":\"s12\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Project Profitability\",\"col\":3}}]",
+ "creation": "2026-12-20 12:00:00.000000",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "project",
+ "idx": 0,
+ "is_hidden": 0,
+ "label": "Yathva Office",
+ "links": [],
+ "modified": "2026-12-20 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Service Suite",
+ "name": "Yathva Office",
+ "number_cards": [],
+ "owner": "Administrator",
+ "parent_page": "Yathva Field",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [
+  {
+   "role": "Project Lead"
+  },
+  {
+   "role": "Projects Manager"
+  },
+  {
+   "role": "Sales User"
+  },
+  {
+   "role": "Sales Manager"
+  },
+  {
+   "role": "Accounts User"
+  },
+  {
+   "role": "Accounts Manager"
+  },
+  {
+   "role": "HR User"
+  },
+  {
+   "role": "HR Manager"
+  },
+  {
+   "role": "System Manager"
+  }
+ ],
+ "sequence_id": 1.6,
+ "shortcuts": [
+  {
+   "color": "Blue",
+   "doc_view": "List",
+   "doctype": "Workspace Shortcut",
+   "format": "{} Open",
+   "label": "My Projects",
+   "link_to": "Project",
+   "stats_filter": "{\"custom_project_manager\": frappe.session.user, \"status\": \"Open\"}",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "doc_view": "List",
+   "doctype": "Workspace Shortcut",
+   "format": "{} Without Project",
+   "label": "Orders to Plan",
+   "link_to": "Sales Order",
+   "stats_filter": "{\"docstatus\": 1, \"project\": [\"is\", \"not set\"], \"status\": [\"not in\", [\"Closed\", \"Completed\", \"On Hold\"]]}",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "doc_view": "List",
+   "doctype": "Workspace Shortcut",
+   "format": "{} Draft",
+   "label": "Bills to Check",
+   "link_to": "Purchase Invoice",
+   "stats_filter": "{\"status\": \"Draft\"}",
+   "type": "DocType"
+  },
+  {
+   "doctype": "Workspace Shortcut",
+   "label": "Advances Awaiting Payment",
+   "link_to": "Advances Awaiting Payment",
+   "type": "Report"
+  },
+  {
+   "doctype": "Workspace Shortcut",
+   "label": "Advances Awaiting Expenses",
+   "link_to": "Advances Awaiting Expenses",
+   "type": "Report"
+  },
+  {
+   "doctype": "Workspace Shortcut",
+   "label": "Project Profitability",
+   "link_to": "Project Profitability",
+   "type": "Report"
+  }
+ ],
+ "title": "Yathva Office"
+}

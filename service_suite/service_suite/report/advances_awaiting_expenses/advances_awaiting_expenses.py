@@ -20,7 +20,7 @@ def execute(filters=None):
 
 
 def get_columns() -> list[dict]:
-	return [
+	columns = [
 		{
 			"fieldname": "advance",
 			"label": _("Advance"),
@@ -63,14 +63,19 @@ def get_columns() -> list[dict]:
 			"fieldtype": "Currency",
 			"width": 120,
 		},
-		{
-			"fieldname": "payment_entry",
-			"label": _("Payment Entry"),
-			"fieldtype": "Link",
-			"options": "Payment Entry",
-			"width": 150,
-		},
 	]
+	# Frappe refuses the whole report to a viewer who may not open what a column links to.
+	if frappe.has_permission("Payment Entry", "read"):
+		columns.append(
+			{
+				"fieldname": "payment_entry",
+				"label": _("Payment Entry"),
+				"fieldtype": "Link",
+				"options": "Payment Entry",
+				"width": 150,
+			}
+		)
+	return columns
 
 
 def get_data(filters) -> list[dict]:

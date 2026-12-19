@@ -1,0 +1,97 @@
+{
+ "charts": [],
+ "content": "[{\"id\":\"head0\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Today</b></span>\",\"col\":12}},{\"id\":\"s00\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Check In or Out\",\"col\":3}},{\"id\":\"s01\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Start a Trip\",\"col\":3}},{\"id\":\"s02\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Request an Advance\",\"col\":3}},{\"id\":\"s03\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Claim Expenses\",\"col\":3}},{\"id\":\"space1\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"head1\",\"type\":\"header\",\"data\":{\"text\":\"<span class=\\\"h4\\\"><b>Waiting for Me</b></span>\",\"col\":12}},{\"id\":\"s10\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"My Tasks\",\"col\":3}},{\"id\":\"s11\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Trips Under Way\",\"col\":3}},{\"id\":\"s12\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Advances to Approve\",\"col\":3}},{\"id\":\"s13\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Claims to Approve\",\"col\":3}}]",
+ "creation": "2026-12-20 12:00:00.000000",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "project",
+ "idx": 0,
+ "is_hidden": 0,
+ "label": "Yathva Field",
+ "links": [],
+ "modified": "2026-12-20 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Service Suite",
+ "name": "Yathva Field",
+ "number_cards": [],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [],
+ "sequence_id": 1.5,
+ "shortcuts": [
+  {
+   "doc_view": "New",
+   "doctype": "Workspace Shortcut",
+   "label": "Check In or Out",
+   "link_to": "Employee Checkin",
+   "type": "DocType"
+  },
+  {
+   "doc_view": "New",
+   "doctype": "Workspace Shortcut",
+   "label": "Start a Trip",
+   "link_to": "Vehicle Trip",
+   "type": "DocType"
+  },
+  {
+   "doc_view": "New",
+   "doctype": "Workspace Shortcut",
+   "label": "Request an Advance",
+   "link_to": "Employee Advance",
+   "type": "DocType"
+  },
+  {
+   "doc_view": "New",
+   "doctype": "Workspace Shortcut",
+   "label": "Claim Expenses",
+   "link_to": "Expense Claim",
+   "type": "DocType"
+  },
+  {
+   "color": "Blue",
+   "doc_view": "List",
+   "doctype": "Workspace Shortcut",
+   "format": "{} Open",
+   "label": "My Tasks",
+   "link_to": "Task",
+   "stats_filter": "{\"_assign\": [\"like\", `%\"${frappe.session.user}\"%`], \"status\": [\"in\", [\"Open\", \"Working\", \"Pending Review\", \"Overdue\"]]}",
+   "type": "DocType"
+  },
+  {
+   "color": "Blue",
+   "doc_view": "List",
+   "doctype": "Workspace Shortcut",
+   "format": "{} Started",
+   "label": "Trips Under Way",
+   "link_to": "Vehicle Trip",
+   "stats_filter": "{\"owner\": frappe.session.user, \"status\": \"Started\"}",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "doc_view": "List",
+   "doctype": "Workspace Shortcut",
+   "format": "{} Waiting",
+   "label": "Advances to Approve",
+   "link_to": "Employee Advance",
+   "stats_filter": "{\"custom_approver\": frappe.session.user, \"custom_approval_status\": \"Pending Approval\"}",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "doc_view": "List",
+   "doctype": "Workspace Shortcut",
+   "format": "{} Waiting",
+   "label": "Claims to Approve",
+   "link_to": "Expense Claim",
+   "stats_filter": "{\"expense_approver\": frappe.session.user, \"approval_status\": \"Draft\"}",
+   "type": "DocType"
+  }
+ ],
+ "title": "Yathva Field"
+}

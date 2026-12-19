@@ -4,14 +4,17 @@ Documents are saved here as the desk form saves them: plain inserts and saves by
 users with only the roles they would have, not through the app's endpoints.
 """
 
+import json
+
 import frappe
+from frappe.desk.desktop import get_desktop_page, get_workspace_sidebar_items
 from frappe.desk.form.load import run_onload
 from frappe.desk.query_report import run as run_report
 from frappe.permissions import add_user_permission
 from frappe.utils import add_days, flt, getdate, today
 
 from service_suite.api import desk
-from service_suite.api.mobile import advance, checkin, expense, project, tasks, vehicle
+from service_suite.api.mobile import advance, checkin, expense, project, purchase, tasks, vehicle
 from service_suite.api.mobile.utils import receipt_required_above
 from service_suite.overrides import dimensions
 from service_suite.overrides.employee_advance import APPROVED, PENDING, REJECTED
@@ -33,6 +36,7 @@ from service_suite.tests.test_mobile_project import order_without_project
 
 SECOND_MANAGER = "ss-test-manager-2@example.com"
 BILLER = "ss-test-biller@example.com"
+PROJECTS_MANAGER = "ss-test-projects-manager@example.com"
 
 
 class DeskTestCase(MobileTestCase):
@@ -616,11 +620,23 @@ class TestDeskAccess(DeskTestCase):
 				self.assertTrue(frappe.has_permission(doctype, "select", user=ENGINEER))
 				self.assertFalse(frappe.has_permission(doctype, "read", user=ENGINEER))
 
-		# and so the project reports open for accounts (DV-22)
-		frappe.set_user(ACCOUNTS)
-		for report in ("Advances Awaiting Payment", "Advances Awaiting Expenses", "Project Profitability"):
-			with self.subTest(report=report):
-				self.assertTrue(run_report(report, {})["columns"])
+	def test_reports_open_for_the_office(self):
+		# The dimensions (DV-22) and the payment are links, which not everyone may open.
+		make_user(PROJECTS_MANAGER, ["Projects User", "Projects Manager"])
+		make_employee(PROJECTS_MANAGER, self.company, restrict_to_self=False)
+		make_user(PROJECTS_MANAGER, ["Employee"])
+		payment = {ACCOUNTS: True, PROJECTS_MANAGER: False}
+		for user, sees_payment in payment.items():
+			frappe.set_user(user)
+			for report in (
+				"Advances Awaiting Payment",
+				"Advances Awaiting Expenses",
+				"Project Profitability",
+			):
+				with self.subTest(user=user, report=report):
+					columns = {column["fieldname"] for column in run_report(report, {})["columns"]}
+					if report == "Advances Awaiting Expenses":
+						self.assertEqual("payment_entry" in columns, sees_payment)
 
 	def test_to_pay_follows_the_users_employee_limits(self):
 		frappe.set_user(ENGINEER)
@@ -757,3 +773,63 @@ class TestDeskProject(DeskTestCase):
 		self.assertIn(item, [row["value"] for row in desk.purchase_item_options(item)])
 		frappe.set_user(ENGINEER)
 		self.assertRaises(frappe.PermissionError, desk.purchase_item_options, item)
+
+
+class TestDeskHome(DeskTestCase):
+	"""The Yathva Field and Yathva Office pages on the desk have the lists of the app's Home."""
+
+	def shortcuts(self, user):
+		frappe.set_user(user)
+		rows = {}
+		for page in get_workspace_sidebar_items()["pages"]:
+			if page.name in ("Yathva Field", "Yathva Office"):
+				found = get_desktop_page(json.dumps({"name": page.name, "title": page.title, "public": 1}))
+				rows.update({row["label"]: row for row in found["shortcuts"]["items"]})
+		return rows
+
+	def listed(self, label, user):
+		"""The documents behind a shortcut; its filter is JavaScript that names the session user."""
+		shortcut = self.shortcuts(user)[label]
+		filters = (
+			shortcut["stats_filter"]
+			.replace('`%"${frappe.session.user}"%`', json.dumps(f'%"{user}"%'))
+			.replace("frappe.session.user", json.dumps(user))
+		)
+		return set(frappe.get_list(shortcut["link_to"], filters=json.loads(filters), limit=0, pluck="name"))
+
+	def test_lists_match_the_app(self):
+		frappe.set_user(MANAGER)
+		plan = frappe.get_doc("Project", self.project)
+		plan.append("custom_service_items", {"item_code": any_record("Item", {"disabled": 0}), "qty": 1})
+		plan.save()
+		task = project.create_task(self.project, plan.custom_service_items[0].name, ENGINEER)["task"]
+
+		frappe.set_user(ENGINEER)
+		waiting = advance.request_advance(self.project, "Bus", 100)["name"]
+		line = {"expense_type": any_record("Expense Claim Type"), "amount": 100}
+		claim = expense.create_claim(self.project, [line])["name"]
+		trip = vehicle.start_trip(self.project, "TS09", 10, upload(name="odo.txt"))["name"]
+		self.assertEqual(self.listed("My Tasks", ENGINEER), {task})
+		self.assertEqual(self.listed("Trips Under Way", ENGINEER), {trip})
+		self.assertFalse(
+			self.listed("Advances to Approve", ENGINEER) | self.listed("Claims to Approve", ENGINEER)
+		)
+
+		lists = {
+			"Advances to Approve": (waiting, advance.pending_approvals),
+			"Claims to Approve": (claim, expense.claims_to_sanction),
+		}
+		for label, (name, app_list) in lists.items():
+			with self.subTest(label):
+				on_desk = self.listed(label, MANAGER)
+				self.assertIn(name, on_desk)
+				self.assertEqual(on_desk, {row.name for row in app_list(limit=100)})
+		self.assertIn(self.project, self.listed("My Projects", MANAGER))
+
+	def test_office_lists_are_for_the_office(self):
+		office = {"Orders to Plan", "Bills to Check", "Advances Awaiting Payment", "Project Profitability"}
+		self.assertFalse(office & set(self.shortcuts(ENGINEER)))
+		self.assertLessEqual(office, set(self.shortcuts(ACCOUNTS)))
+
+		drafts = {bill.name for bill in purchase.bills_to_submit(limit=100)}
+		self.assertEqual(self.listed("Bills to Check", ACCOUNTS), drafts)
