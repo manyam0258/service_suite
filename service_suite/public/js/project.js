@@ -57,8 +57,9 @@ function show_task_buttons(grid, can_plan) {
 	const set = (property, value) =>
 		grid.update_docfield_property("custom_create_task_btn", property, value);
 	if (can_plan) {
+		// A space, not "": the table asks again for an empty cell, with the project in place of the line.
 		set("formatter", (value, { label }, options, row) =>
-			row.linked_task ? "" : `<button class="btn btn-default btn-xs">${__(label)}</button>`
+			row.linked_task ? " " : `<button class="btn btn-default btn-xs">${__(label)}</button>`
 		);
 	} else {
 		set("hidden", 1);
@@ -81,12 +82,19 @@ function create_task_for_row(frm, row) {
 			get_query: () => ({ filters: { enabled: 1, user_type: "System User" } }),
 		},
 		async ({ assign_to }) => {
-			await frappe.xcall("service_suite.api.mobile.project.create_task", {
-				project: frm.doc.name,
-				row: row.name,
-				assign_to,
-			});
-			frappe.show_alert({ message: __("Task created successfully"), indicator: "green" }, 5);
+			const { task, duplicate } = await frappe.xcall(
+				"service_suite.api.mobile.project.create_task",
+				{
+					project: frm.doc.name,
+					row: row.name,
+					assign_to,
+				}
+			);
+			// Someone else, perhaps in the app, may have made it since this form was opened.
+			const message = duplicate
+				? __("Updated existing task {0}", [task])
+				: __("Created task {0}", [task]);
+			frappe.show_alert({ message, indicator: duplicate ? "blue" : "green" }, 5);
 			frm.reload_doc();
 		},
 		__("New Task: {0}", [row.item_name || row.item_code]),
