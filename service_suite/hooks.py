@@ -124,7 +124,7 @@ for _doctype in (
 # The project's manager sanctions its expense claims (OP-11), with the app's checks on the desk too (OP-18).
 doc_events["Expense Claim"] = {
     "onload": "service_suite.overrides.expense_claim.set_form_state",
-    "before_validate": "service_suite.overrides.expense_claim.release_advances",
+    "before_validate": "service_suite.overrides.expense_claim.fit_advances",
     "validate": [
         "service_suite.overrides.expense_claim.take_advances_project",
         DIMENSIONS_HOOK,

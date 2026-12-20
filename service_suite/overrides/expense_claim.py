@@ -11,7 +11,7 @@ Claims without a project keep HRMS's own flow.
 
 import frappe
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import flt, fmt_money
 
 from service_suite.api.mobile.utils import money_approver, receipt_required_above
 from service_suite.overrides import dimensions
@@ -19,15 +19,42 @@ from service_suite.overrides import dimensions
 DOCTYPE = "Expense Claim"
 
 
-def release_advances(doc, method=None):
-	"""before_validate: a rejected claim spends nothing, so its advances stay open.
+def fit_advances(doc, method=None):
+	"""before_validate: a decided claim takes from its advances only what they can give.
 
-	HRMS sets the sanctioned amounts to zero and then refuses the claim because its
-	advances exceed them: a claim that uses an advance could not be rejected (DV-27).
+	Rejected: nothing, so they stay open. HRMS sets the sanctioned amounts to zero and
+	then refuses the claim because its advances exceed them (DV-27).
+	Approved: what they still have. Claims can wait on the same advance; once one was
+	approved, HRMS refused the next, and its approver can't change the amount (DV-31).
+	What the advance no longer covers is paid to the employee.
 	"""
 	if doc.approval_status == "Rejected":
 		for row in doc.get("advances") or []:
 			row.allocated_amount = 0
+	elif doc.docstatus == 1 and doc.project:
+		for row in doc.get("advances") or []:
+			_take_what_is_left(doc, row)
+
+
+def _take_what_is_left(doc, row) -> None:
+	paid, claimed, returned = frappe.db.get_value(
+		"Employee Advance", row.employee_advance, ["paid_amount", "claimed_amount", "return_amount"]
+	)
+	left = max(flt(paid) - flt(claimed) - flt(returned), 0)
+	if flt(row.allocated_amount) <= left:
+		return
+	currency = frappe.get_cached_value("Company", doc.company, "default_currency")
+	doc.add_comment(
+		"Info",
+		_(
+			"took {0} from advance {1} instead of {2}, all it had left. The rest is paid to the employee."
+		).format(
+			fmt_money(left, currency=currency),
+			row.employee_advance,
+			fmt_money(row.allocated_amount, currency=currency),
+		),
+	)
+	row.allocated_amount = left
 
 
 def take_advances_project(doc, method=None):

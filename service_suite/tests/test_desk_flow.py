@@ -443,6 +443,33 @@ class TestDeskClaim(DeskTestCase):
 			frappe.db.get_value("Employee Advance", adv, ["claimed_amount", "status"]), (0, "Paid")
 		)
 
+	def test_claims_waiting_on_one_advance_can_all_be_approved(self):
+		"""Each takes what the advance still has; the rest is paid to the employee (DV-31)."""
+		adv = self.paid_advance(600, self.project)
+		frappe.set_user(ENGINEER)
+		waiting = [
+			expense.create_claim(
+				self.project, [{"expense_type": self.expense_type, "amount": amount}], advance=adv
+			)["name"]
+			for amount in (400, 300, 100)
+		]
+		frappe.set_user(MANAGER)
+		for name in waiting:
+			expense.sanction_claim(name, "approve")
+		fields = ["total_advance_amount", "grand_total", "status"]
+		self.assertEqual(
+			[frappe.db.get_value("Expense Claim", name, fields) for name in waiting],
+			[(400, 0, "Paid"), (200, 100, "Unpaid"), (0, 100, "Unpaid")],
+		)
+		self.assertEqual(
+			frappe.db.get_value("Employee Advance", adv, ["claimed_amount", "status"]), (600, "Claimed")
+		)
+		# the claims that took less say so
+		notes = [
+			frappe.db.count("Comment", {"reference_name": name, "comment_type": "Info"}) for name in waiting
+		]
+		self.assertEqual(notes, [0, 1, 1])
+
 	def test_decision_on_a_changed_claim_is_refused(self):
 		doc = self.new_claim(100).insert()
 		frappe.set_user(MANAGER)
