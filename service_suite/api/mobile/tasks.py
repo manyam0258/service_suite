@@ -92,8 +92,18 @@ def task_detail(name: str):
 
 
 @frappe.whitelist(methods=["POST"])
-def update_progress(task: str, completed_qty=None, status: str | None = None, note: str | None = None):
-	"""Set the completed quantity and/or status. Values are absolute, so a retry is harmless."""
+def update_progress(
+	task: str,
+	completed_qty=None,
+	status: str | None = None,
+	note: str | None = None,
+	timestamp: str | None = None,
+):
+	"""Set the completed quantity and/or status. Values are absolute, so a retry is harmless.
+
+	timestamp: when it was done, by the phone's clock, so a task completed without
+	a network keeps that day as its completion date.
+	"""
 	doc = frappe.get_doc("Task", task)
 	doc.check_permission("write")
 
@@ -102,6 +112,8 @@ def update_progress(task: str, completed_qty=None, status: str | None = None, no
 	if status:
 		if status not in APP_STATUSES:
 			frappe.throw(_("Invalid status {0}").format(status))
+		if timestamp and status == "Completed" and doc.status != "Completed":
+			doc.completed_on = min(getdate(timestamp), getdate())
 		doc.status = status
 	doc.save()
 

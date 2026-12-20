@@ -395,6 +395,16 @@ class TestTasks(MobileTestCase):
 				info.project_manager_name, frappe.utils.get_fullname(info.custom_project_manager)
 			)
 
+	def test_task_completed_offline_keeps_its_day(self):
+		"""Completed without a network, sent two days later (DV-29)."""
+		done_on = add_days(now_datetime(), -2)
+		for sent, expected in ((str(done_on), done_on.date()), (None, now_datetime().date())):
+			name = self.make_task()
+			frappe.set_user(ENGINEER)
+			tasks.update_progress(name, completed_qty=4, status="Completed", timestamp=sent)
+			self.assertEqual(frappe.db.get_value("Task", name, "completed_on"), expected)
+			frappe.set_user("Administrator")
+
 	def test_invalid_status(self):
 		name = self.make_task()
 		frappe.set_user(ENGINEER)
