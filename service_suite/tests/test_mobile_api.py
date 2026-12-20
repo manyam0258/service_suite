@@ -445,6 +445,28 @@ class TestVehicleTrip(MobileTestCase):
 		frappe.set_user(ENGINEER)
 		self.assertRaises(frappe.ValidationError, vehicle.start_trip, self.project, "TS09", 10, None)
 
+	def test_trip_sent_late_keeps_its_own_time(self):
+		"""Started and ended without a network yesterday, sent today (DV-29)."""
+		frappe.set_user(ENGINEER)
+		now = now_datetime().replace(microsecond=0)
+		started, ended = add_to_date(now, hours=-26), add_to_date(now, hours=-25)
+		trip = vehicle.start_trip(self.project, "TS09", 10, upload(name="late1.txt"), timestamp=str(started))
+		vehicle.end_trip(trip["name"], 20, upload(name="late2.txt"), timestamp=str(ended))
+		doc = frappe.get_doc("Vehicle Trip", trip["name"])
+		self.assertEqual((doc.trip_date, doc.start_time, doc.end_time), (started.date(), started, ended))
+
+		for when, why in ((add_days(now, -8), "days old"), (add_to_date(now, hours=1), "future")):
+			self.assertRaisesRegex(
+				frappe.ValidationError,
+				why,
+				vehicle.start_trip,
+				self.project,
+				"TS09",
+				10,
+				upload(name="late3.txt"),
+				timestamp=str(when),
+			)
+
 
 class TestSession(MobileTestCase):
 	def test_boot_and_masters(self):

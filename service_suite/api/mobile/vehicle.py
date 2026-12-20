@@ -2,11 +2,12 @@
 
 import frappe
 from frappe import _
-from frappe.utils import flt, now_datetime, today
+from frappe.utils import flt, getdate
 
 from service_suite.api.mobile.utils import (
 	claim_file,
 	current_employee,
+	device_time,
 	find_by_request_id,
 	own_upload,
 	page,
@@ -45,13 +46,16 @@ def start_trip(
 	rate_per_km=None,
 	task: str | None = None,
 	client_request_id: str | None = None,
+	timestamp: str | None = None,
 ):
+	"""timestamp: when the driver started, by the phone's clock. Without it, now."""
 	existing = find_by_request_id("Vehicle Trip", client_request_id, "client_request_id")
 	if existing:
 		return {"name": existing, "duplicate": True}
 	if start_odometer_photo:
 		own_upload(start_odometer_photo)
 
+	started = device_time(timestamp, _("Trip"))
 	employee = current_employee(required=False)
 	owner, owner_note = _vehicle_owner(vehicle_owner)
 	doc = frappe.get_doc(
@@ -60,7 +64,7 @@ def start_trip(
 			"project": project,
 			"task": task,
 			"employee": employee.name if employee else None,
-			"trip_date": today(),
+			"trip_date": getdate(started),
 			"vehicle_no": vehicle_no,
 			"vehicle_type": vehicle_type,
 			"vehicle_owner": owner,
@@ -68,7 +72,7 @@ def start_trip(
 			"driver_name": driver_name,
 			"start_odometer": flt(start_odometer),
 			"start_odometer_photo": start_odometer_photo,
-			"start_time": now_datetime(),
+			"start_time": started,
 			"rate_per_km": flt(rate_per_km),
 			"client_request_id": client_request_id,
 		}
@@ -84,6 +88,7 @@ def end_trip(
 	end_odometer_photo: str | None = None,
 	rate_per_km=None,
 	remarks: str | None = None,
+	timestamp: str | None = None,
 ):
 	doc = frappe.get_doc("Vehicle Trip", trip)
 	doc.check_permission("write")
@@ -93,7 +98,7 @@ def end_trip(
 		frappe.throw(_("Trip {0} is already {1}.").format(doc.name, doc.status))
 
 	doc.end_odometer = flt(end_odometer)
-	doc.end_time = now_datetime()
+	doc.end_time = device_time(timestamp, _("Trip"))
 	doc.end_odometer_photo = claim_file(end_odometer_photo, doc.doctype, doc.name, "end_odometer_photo")
 	if rate_per_km not in (None, ""):
 		doc.rate_per_km = flt(rate_per_km)

@@ -4,9 +4,12 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, get_datetime
+from frappe.utils import add_days, add_to_date, cint, flt, get_datetime, now_datetime
 
 MAX_PAGE = 100
+# What is done without a network is sent later, with the time it happened.
+MAX_BACKDATE_DAYS = 7
+MAX_CLOCK_SKEW_MINUTES = 5
 
 
 def current_employee(required: bool = True) -> dict | None:
@@ -31,6 +34,19 @@ def since_filter(filters: list, since: str | None) -> list:
 	if since:
 		filters.append(["modified", ">", get_datetime(since)])
 	return filters
+
+
+def device_time(timestamp: str | None, what: str):
+	"""When it happened by the phone's clock; now when the phone did not say."""
+	now = now_datetime()
+	if not timestamp:
+		return now
+	when = get_datetime(timestamp)
+	if when > add_to_date(now, minutes=MAX_CLOCK_SKEW_MINUTES):
+		frappe.throw(_("{0} time cannot be in the future.").format(what))
+	if when < add_days(now, -MAX_BACKDATE_DAYS):
+		frappe.throw(_("{0} time is more than {1} days old.").format(what, MAX_BACKDATE_DAYS))
+	return when
 
 
 def parse_json(value, default=None):

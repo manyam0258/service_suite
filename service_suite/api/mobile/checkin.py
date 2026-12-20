@@ -2,11 +2,12 @@
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, add_to_date, flt, get_datetime, now_datetime
+from frappe.utils import flt
 
 from service_suite.api.mobile.utils import (
 	claim_file,
 	current_employee,
+	device_time,
 	find_by_request_id,
 	page,
 	since_filter,
@@ -25,9 +26,6 @@ CHECKIN_FIELDS = [
 	"custom_site_photo",
 	"modified",
 ]
-# Offline check-ins are sent later with the time they happened.
-MAX_BACKDATE_DAYS = 7
-MAX_CLOCK_SKEW_MINUTES = 5
 
 
 @frappe.whitelist(methods=["POST"])
@@ -104,7 +102,7 @@ def _log(
 		{
 			"employee": employee.name,
 			"log_type": log_type,
-			"time": _log_time(timestamp),
+			"time": device_time(timestamp, _("Check-in")),
 			"latitude": flt(latitude),
 			"longitude": flt(longitude),
 			"device_id": device_id,
@@ -115,22 +113,10 @@ def _log(
 		}
 	)
 	# HRMS lets only HR set the time of a log; for everyone else it would fall back
-	# to now. _log_time has checked this one, so keep it (DV-26).
+	# to now. device_time has checked this one, so keep it (DV-26).
 	doc.flags.ignore_permlevel_for_fields = ["time"]
 	doc.insert()
 
 	if photo:
 		doc.db_set("custom_site_photo", claim_file(photo, doc.doctype, doc.name, "custom_site_photo"))
 	return {"name": doc.name, "time": doc.time, "duplicate": False}
-
-
-def _log_time(timestamp: str | None):
-	now = now_datetime()
-	if not timestamp:
-		return now
-	when = get_datetime(timestamp)
-	if when > add_to_date(now, minutes=MAX_CLOCK_SKEW_MINUTES):
-		frappe.throw(_("Check-in time cannot be in the future."))
-	if when < add_days(now, -MAX_BACKDATE_DAYS):
-		frappe.throw(_("Check-in time is more than {0} days old.").format(MAX_BACKDATE_DAYS))
-	return when
