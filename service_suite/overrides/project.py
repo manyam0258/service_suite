@@ -1,6 +1,6 @@
 import frappe
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import flt, getdate
 
 from service_suite.overrides.project_class import SERVICE_QTY
 from service_suite.project_manager import check_planner
@@ -68,6 +68,20 @@ def service_row(so_item) -> dict:
 	}
 
 
+def _end_within_project(project, delivery_date):
+	"""When the line's delivery date lies outside the project's dates, the task ends with the project.
+
+	ERPNext refuses a task outside its project's dates, so such a line could not get
+	a task at all (DV-32). The task keeps the line's own date in custom_delivery_date.
+	"""
+	start, end = project.expected_start_date, project.expected_end_date
+	if delivery_date and (
+		(end and getdate(delivery_date) > getdate(end)) or (start and getdate(delivery_date) < getdate(start))
+	):
+		return end
+	return delivery_date
+
+
 def create_task_from_row(project: str, row_name: str, assign_to: str | None = None) -> str:
 	"""Create a Task from a Project Service Item row and link the two.
 
@@ -90,7 +104,7 @@ def create_task_from_row(project: str, row_name: str, assign_to: str | None = No
 			"subject": row.item_name or row.item_code,
 			"description": row.description,
 			"project": project,
-			"exp_end_date": row.delivery_date,
+			"exp_end_date": _end_within_project(project_doc, row.delivery_date),
 			"custom_item_code": row.item_code,
 			"custom_total_qty": row.qty,
 			"custom_completed_qty": row.completed_qty or 0,

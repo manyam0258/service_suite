@@ -1,7 +1,9 @@
 import unittest
+from unittest.mock import patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
+from frappe.utils import add_days, getdate, today
 
 from service_suite.overrides.project import create_task_from_row, is_project_service
 from service_suite.overrides.project_class import SERVICE_QTY, service_qty_percent
@@ -116,6 +118,20 @@ class TestProjectTaskSync(FrappeTestCase):
 		task.custom_total_qty = 999
 		task.save()
 		self.assertEqual(task.custom_total_qty, 10)
+
+	def test_task_for_a_line_due_outside_the_project(self):
+		"""It ends with the project. ERPNext refuses it otherwise, but skips that check in tests (DV-32)."""
+		project = self.make_project(qtys=(1, 1, 1))
+		project.expected_start_date, project.expected_end_date = today(), add_days(today(), 30)
+		for row, days in zip(project.custom_service_items, (10, 90, -5), strict=True):
+			row.delivery_date = add_days(today(), days)
+		project.save()
+		with patch.dict(frappe.local.flags, {"in_test": False}):
+			ends = [
+				frappe.db.get_value("Task", create_task_from_row(project.name, row.name), "exp_end_date")
+				for row in project.custom_service_items
+			]
+		self.assertEqual(ends, [getdate(add_days(today(), days)) for days in (10, 30, 30)])
 
 	def test_duplicate_task_creation_blocked(self):
 		project = self.make_project()
